@@ -53,7 +53,16 @@ function generate_calibration_inputs(model_container, start_data)
     fixed["α_qfdqfm"] .= false
     fixed["α_qfa"] .= false
     fixed["σ_vf"] = NamedArray(trues(size(data["σ_vf"])), names(data["σ_vf"]))
-    fixed["σ_vf"][1, :, :] .= false
+    #fixed["σ_vf"][1, :, :] .= false
+    for j in axes(start_data["vmfp"], 2),
+        k in axes(start_data["vmfp"], 3)
+
+        i = findfirst(!iszero, view(start_data["vmfp"], :, j, k))
+
+        if !isnothing(i)
+            fixed["σ_vf"][i, j, k] = false
+        end
+    end
     fixed["σ_vdf"] = NamedArray(trues(size(data["σ_vdf"])), names(data["σ_vdf"]))
     fixed["ϵ_qfdqfm"] = NamedArray(trues(size(data["ϵ_qfdqfm"])), names(data["ϵ_qfdqfm"]))
     fixed["ϵ_qfa"] = NamedArray(trues(size(data["ϵ_qfa"])), names(data["ϵ_qfa"]))

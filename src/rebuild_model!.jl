@@ -18,8 +18,8 @@ rebuild_model!(mc)
 ``
 
 """
-function rebuild_model!(mc; model=JuMP.Model(Ipopt.Optimizer), calibration = false)
+function rebuild_model!(mc; model=JuMP.Model(Ipopt.Optimizer), calibration = false, tfun = log)
     mc.model = model
-    build_model!(mc; calibration = calibration)
+    build_model!(mc; calibration = calibration, tfun = tfun)
     return mc
 end

@@ -67,9 +67,11 @@ function initialize_model!(model_container)
         else
             for fvi ∈ CartesianIndices(model_container.fixed[fv])
                 if model_container.fixed[fv][fvi] && is_valid(model_container.model, model_container.model[Symbol(fv)][fvi])
-                    if !isnan(model_container.data[fv][fvi])
+                    #if !isnan(model_container.data[fv][fvi])
+                    if isfinite(model_container.data[fv][fvi])
                         fix(model_container.model[Symbol(fv)][fvi], model_container.data[fv][fvi]; force=true)
                     else
+                        printstyled("Value of $fv is $(model_container.model[Symbol(fv)][fvi])\n",color=:green)
                         fix(model_container.model[Symbol(fv)][fvi], 0; force=true)
                     end
                 end

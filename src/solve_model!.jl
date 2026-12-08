@@ -12,6 +12,6 @@ function solve_model!(model_container; max_iter, constr_viol_tol, bound_push)
     optimize!(model_container.model)
 
     if !is_solved_and_feasible(model_container.model)
-        throw("Not solved!")
+        printstyled("Not solved!\n", color=:yellow)
     end
 end

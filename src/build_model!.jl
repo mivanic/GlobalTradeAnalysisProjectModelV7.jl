@@ -23,7 +23,7 @@ Nothing but it modifies the `mc` object, adding on the existing `model` element
 build_model!(mc)
 `
 """
-function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, calibration=true)
+function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, calibration=true, tfun = log)
     # Structural parameters (some CES/CET options are not happening)
     δ_evfp = .!isnan.(mc.data["α_qfe"]) .&& mc.data["α_qfe"] .!= 0
     δ_maks = .!isnan.(mc.data["α_qca"]) .&& mc.data["α_qca"] .!= 0
@@ -34,7 +34,12 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
     δ_qia = .!isnan.(mc.data["α_qia"]) .&& mc.data["α_qia"] .!= 0
     δ_qfa = .!isnan.(mc.data["α_qfa"]) .&& mc.data["α_qfa"] .!= 0
     δ_act = .!isnan.(mc.data["γ_qca"]) .&& mc.data["γ_qca"] .!= 0
-
+    δ_vmip = mc.data["vmip"].>0
+    δ_vdip = mc.data["vdip"].>0
+    δ_vmfp = mc.data["vmfp"].>0
+    δ_vdfp = mc.data["vdfp"].>0
+    δ_vmgp = mc.data["vmgp"].>0
+    δ_vdgp = mc.data["vdgp"].>0
 
     # Read  sets
     (; reg, comm, marg, acts, endw, endwc, endws, endwm, endwms, endwf) = NamedTuple(Dict(Symbol(k) => mc.sets[k] for k ∈ keys(mc.sets)))
@@ -270,6 +275,8 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
         )
     end
 
+    #printstyled("Variable 216267: $(all_variables(mc.model)[216267])", color=:orange)
+
     # Remove structurally missing variables
 
     delete.(mc.model, Array(γ_pca)[esubq.==0])
@@ -350,20 +357,20 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
     delete.(mc.model, Array(qga)[.!δ_qga])
     delete.(mc.model, Array(pga)[.!δ_qga])
     delete.(mc.model, Array(α_qga)[.!δ_qga])
-    delete.(mc.model, Array(qgm)[.!δ_qga])
-    delete.(mc.model, Array(pgm)[.!δ_qga])
-    delete.(mc.model, Array(qgd)[.!δ_qga])
-    delete.(mc.model, Array(pgd)[.!δ_qga])
-    delete.(mc.model, Array(α_qgdqgm["dom", :, :])[.!δ_qga])
-    delete.(mc.model, Array(α_qgdqgm["imp", :, :])[.!δ_qga])
+    delete.(mc.model, Array(qgm)[.!δ_vmgp])
+    delete.(mc.model, Array(pgm)[.!δ_vmgp])
+    delete.(mc.model, Array(qgd)[.!δ_vdgp])
+    delete.(mc.model, Array(pgd)[.!δ_vdgp])
+    delete.(mc.model, Array(α_qgdqgm["dom", :, :])[.!δ_vdgp])
+    delete.(mc.model, Array(α_qgdqgm["imp", :, :])[.!δ_vmgp])
     delete.(mc.model, Array(γ_qgdqgm[:, :])[.!δ_qga])
     if calibration
-        delete.(mc.model, Array(σ_vdg)[.!δ_qga])
-        delete.(mc.model, Array(σ_vg)[.!δ_qga])
+        delete.(mc.model, Array(σ_vdg)[.!δ_vdgp .|| .!δ_vmgp])
+        delete.(mc.model, Array(σ_vg)[.!δ_vdgp .&& .!δ_vmgp])
         delete.(mc.model, Array(ϵ_qgdqgm)[.!δ_qga])
     end
-    delete.(mc.model, Array(tgm)[.!δ_qga])
-    delete.(mc.model, Array(tgd)[.!δ_qga])
+    delete.(mc.model, Array(tgm)[.!δ_vmgp])
+    delete.(mc.model, Array(tgd)[.!δ_vdgp])
     #delete.(mc.model, Array(vdgp)[.!δ_qga])
     #delete.(mc.model, Array(vmgp)[.!δ_qga])
 
@@ -372,20 +379,20 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
     delete.(mc.model, Array(qia)[.!δ_qia])
     delete.(mc.model, Array(pia)[.!δ_qia])
     delete.(mc.model, Array(α_qia)[.!δ_qia])
-    delete.(mc.model, Array(qim)[.!δ_qia])
-    delete.(mc.model, Array(pim)[.!δ_qia])
-    delete.(mc.model, Array(qid)[.!δ_qia])
-    delete.(mc.model, Array(pid)[.!δ_qia])
-    delete.(mc.model, Array(α_qidqim["dom", :, :])[.!δ_qia])
-    delete.(mc.model, Array(α_qidqim["imp", :, :])[.!δ_qia])
+    delete.(mc.model, Array(qim)[.!δ_vmip])
+    delete.(mc.model, Array(pim)[.!δ_vmip])
+    delete.(mc.model, Array(qid)[.!δ_vdip])
+    delete.(mc.model, Array(pid)[.!δ_vdip])
+    delete.(mc.model, Array(α_qidqim["dom", :, :])[.!δ_vdip])
+    delete.(mc.model, Array(α_qidqim["imp", :, :])[.!δ_vmip])
     delete.(mc.model, Array(γ_qidqim[:, :])[.!δ_qia])
     if calibration
-        delete.(mc.model, Array(σ_vdi)[.!δ_qia])
-        delete.(mc.model, Array(σ_vi)[.!δ_qia])
+        delete.(mc.model, Array(σ_vdi)[.!δ_vdip .|| .!δ_vmip])
+        delete.(mc.model, Array(σ_vi)[.!δ_vdip .&& .!δ_vmip])
         delete.(mc.model, Array(ϵ_qidqim)[.!δ_qia])
     end
-    delete.(mc.model, Array(tim)[.!δ_qia])
-    delete.(mc.model, Array(tid)[.!δ_qia])
+    delete.(mc.model, Array(tim)[.!δ_vmip])
+    delete.(mc.model, Array(tid)[.!δ_vdip])
     #delete.(mc.model, Array(vdip)[.!δ_qia])
     #delete.(mc.model, Array(vmip)[.!δ_qia])
 
@@ -395,63 +402,63 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
     delete.(mc.model, Array(qfa)[.!δ_qfa])
     delete.(mc.model, Array(pfa)[.!δ_qfa])
     delete.(mc.model, Array(α_qfa)[.!δ_qfa])
-    delete.(mc.model, Array(qfm)[.!δ_qfa])
-    delete.(mc.model, Array(pfm)[.!δ_qfa])
-    delete.(mc.model, Array(qfd)[.!δ_qfa])
-    delete.(mc.model, Array(pfd)[.!δ_qfa])
-    delete.(mc.model, Array(α_qfdqfm["dom", :, :, :])[.!δ_qfa])
-    delete.(mc.model, Array(α_qfdqfm["imp", :, :, :])[.!δ_qfa])
+    delete.(mc.model, Array(qfm)[.!δ_vmfp])
+    delete.(mc.model, Array(pfm)[.!δ_vmfp])
+    delete.(mc.model, Array(qfd)[.!δ_vdfp])
+    delete.(mc.model, Array(pfd)[.!δ_vdfp])
+    delete.(mc.model, Array(α_qfdqfm["dom", :, :, :])[.!δ_vdfp])
+    delete.(mc.model, Array(α_qfdqfm["imp", :, :, :])[.!δ_vmfp])
     delete.(mc.model, Array(γ_qfdqfm[:, :, :])[.!δ_qfa])
     if calibration
-        delete.(mc.model, Array(σ_vdf)[.!δ_qfa])
-        delete.(mc.model, Array(σ_vf)[.!δ_qfa])
+        delete.(mc.model, Array(σ_vdf)[.!δ_vdfp .|| .!δ_vmfp])
+        delete.(mc.model, Array(σ_vf)[.!δ_vdfp .&& .!δ_vmfp])
         delete.(mc.model, Array(ϵ_qfdqfm)[.!δ_qfa])
     end
-    delete.(mc.model, Array(tfm)[.!δ_qfa])
-    delete.(mc.model, Array(tfd)[.!δ_qfa])
+    delete.(mc.model, Array(tfm)[.!δ_vmfp])
+    delete.(mc.model, Array(tfd)[.!δ_vdfp])
     #delete.(mc.model, Array(vdfp)[.!δ_qfa])
     #delete.(mc.model, Array(vmfp)[.!δ_qfa])
     # All model equations
     @constraints(mc.model,
         begin
             # Firms (top nest)
-            e_qintva[a=acts, r=reg; δ_act[a, r]], log.([qint[a, r], qva[a, r]]) .== log.(ces(qo[a, r], [pint[a, r], pva[a, r]], α_qintva[:, a, r], esubt[a, r], γ_qintva[a, r]))
-            e_qo[a=acts, r=reg; δ_act[a, r]], log.(qo[a, r] * po[a, r]) == log(qva[a, r] * pva[a, r] + qint[a, r] * pint[a, r])
+            e_qintva[a=acts, r=reg; δ_act[a, r]], tfun.([qint[a, r], qva[a, r]]) .== tfun.(ces(qo[a, r], [pint[a, r], pva[a, r]], α_qintva[:, a, r], esubt[a, r], γ_qintva[a, r], po[a,r]))
+            e_qo[a=acts, r=reg; δ_act[a, r]], tfun.(qo[a, r] * po[a, r]) == tfun(qva[a, r] * pva[a, r] + qint[a, r] * pint[a, r])
 
             # Firms (second nest)
-            e_qfa[a=acts, r=reg; δ_act[a, r]], log.(Vector(qfa[:, a, r])[δ_qfa[:, a, r]]) .== log.(ces(qint[a, r], Vector(pfa[:, a, r])[δ_qfa[:, a, r]], Vector(α_qfa[:, a, r])[δ_qfa[:, a, r]], esubc[a, r], γ_qfa[a, r]))
-            e_pint[a=acts, r=reg; δ_act[a, r]], log.(qint[a, r] * pint[a, r]) == log.(sum(Vector(pfa[:, a, r] .* qfa[:, a, r])[δ_qfa[:, a, r]]))
-            e_qfe[a=acts, r=reg; δ_act[a, r]], log.(Vector(qfe[:, a, r])[δ_evfp[:, a, r]]) .== log.(ces(qva[a, r], Vector(pfe[:, a, r])[δ_evfp[:, a, r]], Vector(α_qfe[:, a, r])[δ_evfp[:, a, r]], esubva[a, r], γ_qfe[a, r]))
+            e_qfa[a=acts, r=reg; δ_act[a, r]], tfun.(Vector(qfa[:, a, r])[δ_qfa[:, a, r]]) .== tfun.(ces(qint[a, r], Vector(pfa[:, a, r])[δ_qfa[:, a, r]], Vector(α_qfa[:, a, r])[δ_qfa[:, a, r]], esubc[a, r], γ_qfa[a, r], pint[a,r]))
+            e_pint[a=acts, r=reg; δ_act[a, r]], tfun.(qint[a, r] * pint[a, r]) == tfun.(sum(Vector(pfa[:, a, r] .* qfa[:, a, r])[δ_qfa[:, a, r]]))
+            e_qfe[a=acts, r=reg; δ_act[a, r]], tfun.(Vector(qfe[:, a, r])[δ_evfp[:, a, r]]) .== tfun.(ces(qva[a, r], Vector(pfe[:, a, r])[δ_evfp[:, a, r]], Vector(α_qfe[:, a, r])[δ_evfp[:, a, r]], esubva[a, r], γ_qfe[a, r], pva[a,r]))
 
-            e_pva[a=acts, r=reg; δ_act[a, r]], log.(qva[a, r] * pva[a, r]) == log.(sum(Vector(pfe[:, a, r] .* qfe[:, a, r])[δ_evfp[:, a, r]]))
-            e_qfdqfm[c=comm, a=acts, r=reg; δ_qfa[c, a, r] && δ_act[a, r]], log.([qfd[c, a, r], qfm[c, a, r]]) .== log.(ces(qfa[c, a, r], [pfd[c, a, r], pfm[c, a, r]], α_qfdqfm[:, c, a, r], esubd[c, r], γ_qfdqfm[c, a, r]))
-            e_pfa[c=comm, a=acts, r=reg; δ_qfa[c, a, r] && δ_act[a, r]], log(pfa[c, a, r] * qfa[c, a, r]) == log(qfd[c, a, r] * pfd[c, a, r] + qfm[c, a, r] * pfm[c, a, r])
+            e_pva[a=acts, r=reg; δ_act[a, r]], tfun.(qva[a, r] * pva[a, r]) == tfun.(sum(Vector(pfe[:, a, r] .* qfe[:, a, r])[δ_evfp[:, a, r]]))
+            e_qfdqfm[c=comm, a=acts, r=reg; δ_qfa[c, a, r] && δ_act[a, r]], tfun.([qfd[c, a, r], qfm[c, a, r]][[δ_vdfp[c,a,r], δ_vmfp[c,a,r]]]) .== tfun.(ces(qfa[c, a, r], [pfd[c, a, r], pfm[c, a, r]][[δ_vdfp[c,a,r], δ_vmfp[c,a,r]]], Vector(α_qfdqfm[:, c, a, r])[[δ_vdfp[c,a,r], δ_vmfp[c,a,r]]], esubd[c, r], γ_qfdqfm[c, a, r], pfa[c,a,r]))
+            e_pfa[c=comm, a=acts, r=reg; δ_qfa[c, a, r] && δ_act[a, r]], tfun(pfa[c, a, r] * qfa[c, a, r]) == tfun(sum([qfd[c, a, r] * pfd[c, a, r], qfm[c, a, r] * pfm[c, a, r]][[δ_vdfp[c,a,r], δ_vmfp[c,a,r]]]))
 
             # Firms (distribution)
-            e_qca[a=acts, r=reg; δ_act[a, r]], log.(Vector(qca[:, a, r])[δ_maks[:, a, r]]) .== log.(Vector(ces(qo[a, r], Vector(ps[:, a, r])[δ_maks[:, a, r]], Vector(α_qca[:, a, r])[δ_maks[:, a, r]], etraq[a, r], γ_qca[a, r])))
-            e_po[a=acts, r=reg; δ_act[a, r]], log.(po[a, r] * qo[a, r]) == log.(sum(Vector(qca[:, a, r] .* ps[:, a, r])[δ_maks[:, a, r]]))
-            e_pca[c=comm, r=reg], log.((esubq[c, r] == 0 ? Vector(pca[c, :, r])[δ_maks[c, :, r]] : Vector(qca[c, :, r])[δ_maks[c, :, r]])) .== log.((esubq[c, r] == 0 ? pds[c, r] : Vector(ces(qc[c, r], Vector(pca[c, :, r])[δ_maks[c, :, r]], Vector(α_pca[c, :, r])[δ_maks[c, :, r]], 1 / esubq[c, r], γ_pca[c, r]))))
-            e_qc[c=comm, r=reg], log(pds[c, r] * qc[c, r]) == log(sum(Vector(pca[c, :, r] .* qca[c, :, r])[δ_maks[c, :, r]]))
-            e_ps[c=comm, a=acts, r=reg; δ_maks[c, a, r]], log(pca[c, a, r]) == log(ps[c, a, r] * to[c, a, r])
+            e_qca[a=acts, r=reg; δ_act[a, r]], tfun.(Vector(qca[:, a, r])[δ_maks[:, a, r]]) .== tfun.(Vector(ces(qo[a, r], Vector(ps[:, a, r])[δ_maks[:, a, r]], Vector(α_qca[:, a, r])[δ_maks[:, a, r]], etraq[a, r], γ_qca[a, r],po[a, r])))
+            e_po[a=acts, r=reg; δ_act[a, r]], tfun.(po[a, r] * qo[a, r]) == tfun.(sum(Vector(qca[:, a, r] .* ps[:, a, r])[δ_maks[:, a, r]]))
+            e_pca[c=comm, r=reg], tfun.((esubq[c, r] == 0 ? Vector(pca[c, :, r])[δ_maks[c, :, r]] : Vector(qca[c, :, r])[δ_maks[c, :, r]])) .== tfun.((esubq[c, r] == 0 ? pds[c, r] : Vector(ces(qc[c, r], Vector(pca[c, :, r])[δ_maks[c, :, r]], Vector(α_pca[c, :, r])[δ_maks[c, :, r]], 1 / esubq[c, r], γ_pca[c, r],pds[c, r]))))
+            e_qc[c=comm, r=reg], tfun(pds[c, r] * qc[c, r]) == tfun(sum(Vector(pca[c, :, r] .* qca[c, :, r])[δ_maks[c, :, r]]))
+            e_ps[c=comm, a=acts, r=reg; δ_maks[c, a, r]], tfun(pca[c, a, r]) == tfun(ps[c, a, r] * to[c, a, r])
 
             # Endowments
-            e_peb[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], log(qfe[e, a, r]) == log(qes[e, a, r])
-            e_pfe[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], log(pfe[e, a, r]) == log(peb[e, a, r] * tfe[e, a, r])
-            e_pfactor[r=reg], log(pfactor[r] * sum(Array(qfe[:, :, r])[δ_evfp[:, :, r]])) == log(sum(Array(qfe[:, :, r] .* peb[:, :, r])[δ_evfp[:, :, r]]))
+            e_peb[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], tfun(qfe[e, a, r]) == tfun(qes[e, a, r])
+            e_pfe[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], tfun(pfe[e, a, r]) == tfun(peb[e, a, r] * tfe[e, a, r])
+            e_pfactor[r=reg], tfun(pfactor[r] * sum(Array(qfe[:, :, r])[δ_evfp[:, :, r]])) == tfun(sum(Array(qfe[:, :, r] .* peb[:, :, r])[δ_evfp[:, :, r]]))
 
             # Income
-            e_fincome[r=reg], log(fincome[r]) == log(sum(Array(peb[:, :, r] .* qes[:, :, r])[δ_evfp[:, :, r]]) - δ[r] * pinv[r] * kb[r])
-            e_y[r=reg], log(y[r]) ==
-                        log(
+            e_fincome[r=reg], tfun(fincome[r]) == tfun(sum(Array(peb[:, :, r] .* qes[:, :, r])[δ_evfp[:, :, r]]) - δ[r] * pinv[r] * kb[r])
+            e_y[r=reg], tfun(y[r]) ==
+                        tfun(
                 fincome[r] +
                 sum(qpd[:, r] .* pds[:, r] .* (tpd[:, r] .- 1)) +
                 sum(qpm[:, r] .* pms[:, r] .* (tpm[:, r] .- 1)) +
-                sum(Vector(qgd[:, r] .* pds[:, r] .* (tgd[:, r] .- 1))[δ_qga[:, r]]) +
-                sum(Vector(qgm[:, r] .* pms[:, r] .* (tgm[:, r] .- 1))[δ_qga[:, r]]) +
-                sum(Vector(qid[:, r] .* pds[:, r] .* (tid[:, r] .- 1))[δ_qia[:, r]]) +
-                sum(Vector(qim[:, r] .* pms[:, r] .* (tim[:, r] .- 1))[δ_qia[:, r]]) +
-                sum(Array(qfd[:, :, r] .* pfd[:, :, r] ./ tfd[:, :, r] .* (tfd[:, :, r] .- 1))[δ_qfa[:, :, r]]) +
-                sum(Array(qfm[:, :, r] .* pfm[:, :, r] ./ tfm[:, :, r] .* (tfm[:, :, r] .- 1))[δ_qfa[:, :, r]]) +
+                sum(Vector(qgd[:, r] .* pds[:, r] .* (tgd[:, r] .- 1))[δ_vdgp[:, r]]) +
+                sum(Vector(qgm[:, r] .* pms[:, r] .* (tgm[:, r] .- 1))[δ_vmgp[:, r]]) +
+                sum(Vector(qid[:, r] .* pds[:, r] .* (tid[:, r] .- 1))[δ_vdip[:, r]]) +
+                sum(Vector(qim[:, r] .* pms[:, r] .* (tim[:, r] .- 1))[δ_vmip[:, r]]) +
+                sum(Array(qfd[:, :, r] .* pfd[:, :, r] ./ tfd[:, :, r] .* (tfd[:, :, r] .- 1))[δ_vdfp[:, :, r]]) +
+                sum(Array(qfm[:, :, r] .* pfm[:, :, r] ./ tfm[:, :, r] .* (tfm[:, :, r] .- 1))[δ_vmfp[:, :, r]]) +
                 sum(Array(qca[:, :, r] .* ps[:, :, r] .* (to[:, :, r] .- 1))[δ_maks[:, :, r]]) +
                 sum(Array(qfe[:, :, r] .* peb[:, :, r] .* (tfe[:, :, r] .- 1))[δ_evfp[:, :, r]]) +
                 sum(Array(qxs[:, r, :] .* pfob[:, r, :] ./ txs[:, r, :] .* (txs[:, r, :] .- 1))[δ_qxs[:, r, :]]) +
@@ -459,111 +466,111 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
             )
 
             # Utility
-            e_ug, log.(ug) .== log.(yg ./ pop ./ pgov)
-            e_p, log.(p) .== log.(ppriv .* σyp .+ pgov .* σyg .+ psave .* (1 .- σyp .- σyg))
-            e_u, log.(u) .== log.((y ./ p ./ pop)) 
+            e_ug, tfun.(ug) .== tfun.(yg ./ pop ./ pgov)
+            e_p, tfun.(p) .== tfun.(ppriv .* σyp .+ pgov .* σyg .+ psave .* (1 .- σyp .- σyg))
+            e_u, tfun.(u) .== tfun.((y ./ p ./ pop)) 
 
             # Household Income
-            e_yp, log.(yp) .== log.(y .* Vector(σyp) .* uelas ./ uepriv)
+            e_yp, tfun.(yp) .== tfun.(y .* Vector(σyp) .* uelas ./ uepriv)
 
             # Household consumption
-            e_qpa[r=reg], log.([Vector(qpa[:, r] ./ pop[r]); 1]) .== log.(cde(Vector(1 .- subpar[:, r]), Vector(β_qpa[:, r]), Vector(incpar[:, r]), up[r], Vector(ppa[:, r]), yp[r] / pop[r]))
+            e_qpa[r=reg], tfun.([Vector(qpa[:, r] ./ pop[r]); 1]) .== tfun.(cde(Vector(1 .- subpar[:, r]), Vector(β_qpa[:, r]), Vector(incpar[:, r]), up[r], Vector(ppa[:, r]), yp[r] / pop[r]))
             e_uepriv[r=reg], uepriv[r] == sum(qpa[:, r] .* ppa[:, r] .* Vector(incpar[:, r])) / yp[r]
             e_uelas[r=reg], uelas[r] == 1 / (σyp[r] / uepriv[r] + σyg[r] + (1 - σyp[r] - σyg[r]))
-            e_qpdqpm[c=comm, r=reg], log.([qpd[c, r], qpm[c, r]]) .== log.(ces(qpa[c, r], [ppd[c, r], ppm[c, r]], α_qpdqpm[:, c, r], esubd[c, r], γ_qpdqpm[c, r]))
-            e_ppa, log.(qpa .* ppa) .== log.(ppd .* qpd .+ ppm .* qpm)
-            e_ppriv[r=reg], log(ppriv[r] * sum(qpa[:, r])) == log(sum(ppa[:, r] .* qpa[:, r]))
+            e_qpdqpm[c=comm, r=reg], tfun.([qpd[c, r], qpm[c, r]]) .== tfun.(ces(qpa[c, r], [ppd[c, r], ppm[c, r]], α_qpdqpm[:, c, r], esubd[c, r], γ_qpdqpm[c, r],ppa[c, r]))
+            e_ppa, tfun.(qpa .* ppa) .== tfun.(ppd .* qpd .+ ppm .* qpm)
+            e_ppriv[r=reg], tfun(ppriv[r] * sum(qpa[:, r])) == tfun(sum(ppa[:, r] .* qpa[:, r]))
 
             # Government Income
-            e_yg, log.(yg) .== log.(y .* σyg .* uelas)
+            e_yg, tfun.(yg) .== tfun.(y .* σyg .* uelas)
 
             # Government expenditure
-            e_qga[c=comm, r=reg; δ_qga[c, r]], log(pga[c, r] * qga[c, r]) == log(yg[r] * α_qga[c, r]) ##This one
-            e_pgov[r=reg], log(pgov[r] * sum(Vector(qga[:, r])[δ_qga[:, r]])) == log(sum(Vector(qga[:, r] .* pga[:, r])[δ_qga[:, r]]))
-            e_qgdqgm[c=comm, r=reg; δ_qga[c, r]], log.([qgd[c, r], qgm[c, r]]) .== log.(ces(qga[c, r], [pgd[c, r], pgm[c, r]], α_qgdqgm[:, c, r], esubd[c, r], γ_qgdqgm[c, r]))
-            e_pga[c=comm, r=reg; δ_qga[c, r]], log.(qga[c, r] .* pga[c, r]) .== log.(pgd[c, r] .* qgd[c, r] .+ pgm[c, r] .* qgm[c, r])
+            e_qga[c=comm, r=reg; δ_qga[c, r]], tfun(pga[c, r] * qga[c, r]) == tfun(yg[r] * α_qga[c, r]) ##This one
+            e_pgov[r=reg], tfun(pgov[r] * sum(Vector(qga[:, r])[δ_qga[:, r]])) == tfun(sum(Vector(qga[:, r] .* pga[:, r])[δ_qga[:, r]]))
+            e_qgdqgm[c=comm, r=reg; δ_qga[c, r]], tfun.([qgd[c, r], qgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]]) .== tfun.(ces(qga[c, r], [pgd[c, r], pgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]], Vector(α_qgdqgm[:, c, r])[[δ_vdgp[c,r],δ_vmgp[c,r]]], esubd[c, r], γ_qgdqgm[c, r],pga[c, r]))
+            e_pga[c=comm, r=reg; δ_qga[c, r]], tfun.(qga[c, r] .* pga[c, r]) .== tfun.(sum([pgd[c, r] .* qgd[c, r] , pgm[c, r] .* qgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]]))
 
             # Saving
-            e_qsave, log.(y .* uelas) .== log.(σyp .* y .* uelas .+ σyg .* y .* uelas .+ psave .* qsave)
+            e_qsave, tfun.(y .* uelas) .== tfun.(σyp .* y .* uelas .+ σyg .* y .* uelas .+ psave .* qsave)
 
             # Investment consumption
-            e_qia[r=reg], log.(Vector(qia[:, r])[δ_qia[:, r]]) .== log.(ces(qinv[r], Vector(pia[:, r])[δ_qia[:, r]], Vector(α_qia[:, r])[δ_qia[:, r]], 0, γ_qia[r]))
-            e_pinv[r=reg], log.(pinv[r] * sum(Vector(qia[:, r])[δ_qia[:, r]])) == log.(sum(Vector(pia[:, r] .* qia[:, r])[δ_qia[:, r]]))
-            e_qidqim[c=comm, r=reg; δ_qia[c, r]], log.([qid[c, r], qim[c, r]]) .== log.(ces(qia[c, r], [pid[c, r], pim[c, r]], Vector(α_qidqim[:, c, r]), esubd[c, r], γ_qidqim[c, r]))
-            e_pia[c=comm, r=reg; δ_qia[c, r]], log(pia[c, r] .* qia[c, r]) == log(pid[c, r] * qid[c, r] + pim[c, r] * qim[c, r])
-            #e_psave[r=reg], log(psave[r]) == log(pinv[r] + sum(((qinv .- δ .* kb) .- qsave) .* pinv ./ sum(qinv .- δ .* kb)))
-            e_psave[r=reg], log(psave[r]) == log(pinv[r]) + sum(((qinv .- δ .* kb) .- qsave) .* log.(pinv) ./ sum(qinv .- δ .* kb))
+            e_qia[r=reg], tfun.(Vector(qia[:, r])[δ_qia[:, r]]) .== tfun.(ces(qinv[r], Vector(pia[:, r])[δ_qia[:, r]], Vector(α_qia[:, r])[δ_qia[:, r]], 0, γ_qia[r],pinv[r]))
+            e_pinv[r=reg], tfun.(pinv[r] * sum(Vector(qia[:, r])[δ_qia[:, r]])) == tfun.(sum(Vector(pia[:, r] .* qia[:, r])[δ_qia[:, r]]))
+            e_qidqim[c=comm, r=reg; δ_qia[c, r]], tfun.([qid[c, r], qim[c, r]][[δ_vdip[c,r], δ_vmip[c,r]]]) .== tfun.(ces(qia[c, r], [pid[c, r], pim[c, r]][[δ_vdip[c,r], δ_vmip[c,r]]], Vector(α_qidqim[:, c, r])[[δ_vdip[c,r], δ_vmip[c,r]]], esubd[c, r], γ_qidqim[c, r],pia[c, r]))
+            e_pia[c=comm, r=reg; δ_qia[c, r]], tfun(pia[c, r] .* qia[c, r]) == tfun(sum([pid[c, r] * qid[c, r], pim[c, r] * qim[c, r]][[δ_vdip[c,r], δ_vmip[c,r]]]))
+            #e_psave[r=reg], tfun(psave[r]) == tfun(pinv[r] + sum(((qinv .- δ .* kb) .- qsave) .* pinv ./ sum(qinv .- δ .* kb)))
+            e_psave[r=reg], tfun(psave[r]) == tfun(pinv[r]) + sum(((qinv .- δ .* kb) .- qsave) .* tfun.(pinv) ./ sum(qinv .- δ .* kb))
 
             # Trade - exports
-            e_qms[c=comm, r=reg], log.(qms[c, r]) == log.(sum(Vector(qfm[c, :, r])[δ_qfa[c, :, r]]) + qpm[c, r] + (δ_qga[c, r] ? qgm[c, r] : 0) + (δ_qia[c, r] ? qim[c, r] : 0))
-            e_qxs[c=comm, r=reg], log.(Array(qxs[c, :, r])[δ_qxs[c, :, r]]) .== log.(ces(qms[c, r], Vector(pmds[c, :, r])[δ_qxs[c, :, r]], Vector(α_qxs[c, :, r])[δ_qxs[c, :, r]], esubm[c, r], γ_qxs[c, r]))
-            e_pms[c=comm, r=reg], log(pms[c, r] * qms[c, r]) == log(sum(Vector(pmds[c, :, r] .* qxs[c, :, r])[δ_qxs[c, :, r]]))
+            e_qms[c=comm, r=reg], tfun.(qms[c, r]) == tfun.(sum(Vector(qfm[c, :, r])[δ_vmfp[c, :, r]]) + qpm[c, r] + (δ_vmgp[c, r] ? qgm[c, r] : 0) + (δ_vmip[c, r] ? qim[c, r] : 0))
+            e_qxs[c=comm, r=reg], tfun.(Array(qxs[c, :, r])[δ_qxs[c, :, r]]) .== tfun.(ces(qms[c, r], Vector(pmds[c, :, r])[δ_qxs[c, :, r]], Vector(α_qxs[c, :, r])[δ_qxs[c, :, r]], esubm[c, r], γ_qxs[c, r],pms[c, r]))
+            e_pms[c=comm, r=reg], tfun(pms[c, r] * qms[c, r]) == tfun(sum(Vector(pmds[c, :, r] .* qxs[c, :, r])[δ_qxs[c, :, r]]))
 
             # Trade - margins
-            e_qtmfsd[m=marg, c=comm, s=reg, d=reg; δ_vtwr[m, c, s, d]], log(qtmfsd[m, c, s, d]) == log(α_qtmfsd[m, c, s, d] * qxs[c, s, d])
-            e_ptrans[c=comm, s=reg, d=reg; δ_vtwr_sum[c, s, d]], log(ptrans[c, s, d] * sum(Array(qtmfsd[:, c, s, d])[δ_vtwr[:, c, s, d]])) == log(sum(Array(qtmfsd[:, c, s, d] .* pt[:])[δ_vtwr[:, c, s, d]]))
-            e_qtm[m=marg], log(qtm[m]) == log(sum(Array(qtmfsd[m, :, :, :])[δ_vtwr[m, :, :, :]]))
-            e_qst[m=marg], log.(qst[m, :]) .== log.(ces(qtm[m], pds[m, :], Vector(α_qst[m, :]), esubs[m], γ_qst[m]))
-            e_pt[m=marg], log.(pt[m] * qtm[m]) == log.(sum(pds[m, :] .* qst[m, :]))
+            e_qtmfsd[m=marg, c=comm, s=reg, d=reg; δ_vtwr[m, c, s, d]], tfun(qtmfsd[m, c, s, d]) == tfun(α_qtmfsd[m, c, s, d] * qxs[c, s, d])
+            e_ptrans[c=comm, s=reg, d=reg; δ_vtwr_sum[c, s, d]], tfun(ptrans[c, s, d] * sum(Array(qtmfsd[:, c, s, d])[δ_vtwr[:, c, s, d]])) == tfun(sum(Array(qtmfsd[:, c, s, d] .* pt[:])[δ_vtwr[:, c, s, d]]))
+            e_qtm[m=marg], tfun(qtm[m]) == tfun(sum(Array(qtmfsd[m, :, :, :])[δ_vtwr[m, :, :, :]]))
+            e_qst[m=marg], tfun.(qst[m, :]) .== tfun.(ces(qtm[m], pds[m, :], Vector(α_qst[m, :]), esubs[m], γ_qst[m],pt[m]))
+            e_pt[m=marg], tfun.(pt[m] * qtm[m]) == tfun.(sum(pds[m, :] .* qst[m, :]))
 
             # Trade - imports / exports
-            e_pfob[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], log(pfob[c, s, d]) == log(pds[c, s] * tx[c, s] * txs[c, s, d])
-            e_pcif[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], log(pcif[c, s, d] * qxs[c, s, d]) == log(pfob[c, s, d] * (qxs[c, s, d]) + (δ_vtwr_sum[c, s, d] ? ptrans[c, s, d] * sum(Vector(qtmfsd[:, c, s, d])[δ_vtwr[:, c, s, d]]) : 0))
-            e_pmds[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], log(pmds[c, s, d]) == log(pcif[c, s, d] * tm[c, d] * tms[c, s, d])
+            e_pfob[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], tfun(pfob[c, s, d]) == tfun(pds[c, s] * tx[c, s] * txs[c, s, d])
+            e_pcif[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], tfun(pcif[c, s, d] * qxs[c, s, d]) == tfun(pfob[c, s, d] * (qxs[c, s, d]) + (δ_vtwr_sum[c, s, d] ? ptrans[c, s, d] * sum(Vector(qtmfsd[:, c, s, d])[δ_vtwr[:, c, s, d]]) : 0))
+            e_pmds[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], tfun(pmds[c, s, d]) == tfun(pcif[c, s, d] * tm[c, d] * tms[c, s, d])
 
             # Domestic market clearing 
-            e_qds[c=comm, r=reg], log(qds[c, r]) == log(sum(Vector(qfd[c, :, r])[δ_qfa[c, :, r]]) + qpd[c, r] + (δ_qga[c, r] ? qgd[c, r] : 0) + (δ_qia[c, r] ? qid[c, r] : 0))
-            e_pds[c=comm, r=reg], log(qc[c, r]) == log(qds[c, r] + sum(Vector(qxs[c, r, :])[δ_qxs[c, r, :]]) + (c ∈ marg ? qst[c, r] : 0))
+            e_qds[c=comm, r=reg], tfun(qds[c, r]) == tfun(sum(Vector(qfd[c, :, r])[δ_vdfp[c, :, r]]) + qpd[c, r] + (δ_vdgp[c, r] ? qgd[c, r] : 0) + (δ_vdip[c, r] ? qid[c, r] : 0))
+            e_pds[c=comm, r=reg], tfun(qc[c, r]) == tfun(qds[c, r] + sum(Vector(qxs[c, r, :])[δ_qxs[c, r, :]]) + (c ∈ marg ? qst[c, r] : 0))
 
             # Taxes
-            e_pfd[c=comm, a=acts, r=reg; δ_qfa[c, a, r]], log(pfd[c, a, r]) == log(pds[c, r] * tfd[c, a, r])
-            e_pfm[c=comm, a=acts, r=reg; δ_qfa[c, a, r]], log(pfm[c, a, r]) == log(pms[c, r] * tfm[c, a, r])
-            e_ppd, log.(ppd) .== log.(pds .* tpd)
-            e_ppm, log.(ppm) .== log.(pms .* tpm)
-            e_pgd[c=comm, r=reg; δ_qga[c, r]], log(pgd[c, r]) == log(pds[c, r] * tgd[c, r])
-            e_pgm[c=comm, r=reg; δ_qga[c, r]], log(pgm[c, r]) == log(pms[c, r] * tgm[c, r])
-            e_pid[c=comm, r=reg; δ_qia[c, r]], log(pid[c, r]) == log(pds[c, r] * tid[c, r])
-            e_pim[c=comm, r=reg; δ_qia[c, r]], log(pim[c, r]) == log(pms[c, r] * tim[c, r])
+            e_pfd[c=comm, a=acts, r=reg; δ_vdfp[c, a, r]], tfun(pfd[c, a, r]) == tfun(pds[c, r] * tfd[c, a, r])
+            e_pfm[c=comm, a=acts, r=reg; δ_vmfp[c, a, r]], tfun(pfm[c, a, r]) == tfun(pms[c, r] * tfm[c, a, r])
+            e_ppd, tfun.(ppd) .== tfun.(pds .* tpd)
+            e_ppm, tfun.(ppm) .== tfun.(pms .* tpm)
+            e_pgd[c=comm, r=reg; δ_vdgp[c, r]], tfun(pgd[c, r]) == tfun(pds[c, r] * tgd[c, r])
+            e_pgm[c=comm, r=reg; δ_vmgp[c, r]], tfun(pgm[c, r]) == tfun(pms[c, r] * tgm[c, r])
+            e_pid[c=comm, r=reg; δ_vdip[c, r]], tfun(pid[c, r]) == tfun(pds[c, r] * tid[c, r])
+            e_pim[c=comm, r=reg; δ_vmip[c, r]], tfun(pim[c, r]) == tfun(pms[c, r] * tim[c, r])
 
             # Factor Market
-            e_pe1[e=endwm, r=reg], log.(qe[e, r]) == log.(sum(Vector(qfe[e, :, r])[δ_evfp[e, :, r]]))
-            e_qes1[e=endwm, a=acts, r=reg; δ_evfp[e, a, r]], log(pes[e, a, r]) == log(pe[e, r])
-            e_qes2[e=endws, r=reg], log.(Vector(qes[e, :, r])[δ_evfp[e, :, r]]) .== log.(Vector(ces(qe[e, r], Vector(pes[e, :, r])[δ_evfp[e, :, r]], Vector(α_qes2[e, :, r])[δ_evfp[e, :, r]], etrae[e, r], γ_qes2[e, r])))
-            e_pe2[e=endws, r=reg], log(pe[e, r] * qe[e, r]) == log(sum(Vector(pes[e, :, r] .* qes[e, :, r])[δ_evfp[e, :, r]]))
-            e_qes3[e=endwf, a=acts, r=reg; δ_evfp[e, a, r]], log(qes[e, a, r]) == log(qesf[e, a, r])
-            e_pes[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], log(peb[e, a, r]) == log(pes[e, a, r] * tinc[e, a, r])
+            e_pe1[e=endwm, r=reg], tfun.(qe[e, r]) == tfun.(sum(Vector(qfe[e, :, r])[δ_evfp[e, :, r]]))
+            e_qes1[e=endwm, a=acts, r=reg; δ_evfp[e, a, r]], tfun(pes[e, a, r]) == tfun(pe[e, r])
+            e_qes2[e=endws, r=reg], tfun.(Vector(qes[e, :, r])[δ_evfp[e, :, r]]) .== tfun.(Vector(ces(qe[e, r], Vector(pes[e, :, r])[δ_evfp[e, :, r]], Vector(α_qes2[e, :, r])[δ_evfp[e, :, r]], etrae[e, r], γ_qes2[e, r],pe[e, r])))
+            e_pe2[e=endws, r=reg], tfun(pe[e, r] * qe[e, r]) == tfun(sum(Vector(pes[e, :, r] .* qes[e, :, r])[δ_evfp[e, :, r]]))
+            e_qes3[e=endwf, a=acts, r=reg; δ_evfp[e, a, r]], tfun(qes[e, a, r]) == tfun(qesf[e, a, r])
+            e_pes[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], tfun(peb[e, a, r]) == tfun(pes[e, a, r] * tinc[e, a, r])
 
             # Investment is a fixed share of global investment
-            e_pcgdswld, log(pcgdswld) == log(sum(pinv .* (qinv .- δ .* kb)) / sum(qinv .- δ .* kb))
-            e_walras_sup, log(walras_sup) == log(pcgdswld * globalcgds)
-            e_walras_dem, log(walras_dem) == log(sum(psave .* qsave))
+            e_pcgdswld, tfun(pcgdswld) == tfun(sum(pinv .* (qinv .- δ .* kb)) / sum(qinv .- δ .* kb))
+            e_walras_sup, tfun(walras_sup) == tfun(pcgdswld * globalcgds)
+            e_walras_dem, tfun(walras_dem) == tfun(sum(psave .* qsave))
 
             # Pfactwld
-            e_rorg, log(pfactwld * sum(Array(qfe)[δ_evfp])) == log(sum(Array(peb .* qfe)[δ_evfp]))
+            e_rorg, tfun(pfactwld * sum(Array(qfe)[δ_evfp])) == tfun(sum(Array(peb .* qfe)[δ_evfp]))
 
             # Capital accumulation
-            e_kb[r=reg], log(ρ[r] * kb[r]) == log(sum(qe[endwc, r]))
-            e_ke, log.(ke) .== log.(qinv .+ (1 .- δ) .* kb)
+            e_kb[r=reg], tfun(ρ[r] * kb[r]) == tfun(sum(qe[endwc, r]))
+            e_ke, tfun.(ke) .== tfun.(qinv .+ (1 .- δ) .* kb)
 
-            e_rore[r=reg], log(α_qinv[r] * rore[r]) == log(rorc[r] / (ke[r] / kb[r])^rorflex[r])
-            e_rorc[r=reg], log(rorc[r] * (sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]]) - δ[r] .* kb[r])) == log(sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]]) * (rental[r] / pinv[r]))
-            e_rental[r=reg], log(sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]])*rental[r]) == log(sum(Array(qes[endwc, :, r] .* pes[endwc, :, r])[δ_evfp[endwc, :, r]]))
+            e_rore[r=reg], tfun(α_qinv[r] * rore[r]) == tfun(rorc[r] / (ke[r] / kb[r])^rorflex[r])
+            e_rorc[r=reg], tfun(rorc[r] * (sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]]) - δ[r] .* kb[r])) == tfun(sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]]) * (rental[r] / pinv[r]))
+            e_rental[r=reg], tfun(sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]])*rental[r]) == tfun(sum(Array(qes[endwc, :, r] .* pes[endwc, :, r])[δ_evfp[endwc, :, r]]))
         end
     )
 
     if rordelta == 1
         @constraints(mc.model,
             begin
-                #e_rorc[r=reg], log((sum(Array(pes[endwc, :, r] .* qes[endwc, :, r])[δ_evfp[endwc, :, r]]) - δ[r] * pinv[r] * kb[r]) * rorc[r]) == log(sum(Array(pes[endwc, :, r] .* qes[endwc, :, r])[δ_evfp[endwc, :, r]]) * rental[r] / pinv[r])
-                e_qinv[r=reg], log(rore[r]) == log(rorg)
-                e_globalcgds, log(globalcgds) == log(sum(qinv .- δ .* kb))
+                #e_rorc[r=reg], tfun((sum(Array(pes[endwc, :, r] .* qes[endwc, :, r])[δ_evfp[endwc, :, r]]) - δ[r] * pinv[r] * kb[r]) * rorc[r]) == tfun(sum(Array(pes[endwc, :, r] .* qes[endwc, :, r])[δ_evfp[endwc, :, r]]) * rental[r] / pinv[r])
+                e_qinv[r=reg], tfun(rore[r]) == tfun(rorg)
+                e_globalcgds, tfun(globalcgds) == tfun(sum(qinv .- δ .* kb))
             end
         )
     else
         @constraints(mc.model,
             begin
-                e_qinv, log.(qinv) .== log.(Vector(α_qinv) .* globalcgds .+ δ .* kb)
-                e_globalcgds, log(rorg * sum(qinv .- δ .* kb)) == log(sum((qinv .- δ .* kb) .* rore))
+                e_qinv, tfun.(qinv) .== tfun.(Vector(α_qinv) .* globalcgds .+ δ .* kb)
+                e_globalcgds, tfun(rorg * sum(qinv .- δ .* kb)) == tfun(sum((qinv .- δ .* kb) .* rore))
             end
         )
     end
@@ -574,39 +581,39 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
             begin
 
                 # Values
-                cvdpp, log.(vdpp) .== log.(ppd .* qpd)
+                cvdpp, tfun.(vdpp) .== tfun.(ppd .* qpd)
 
                 # Soft parameter constraints
-                sf_α_qxs[c=comm, d=reg], log(sum(Vector(α_qxs[c, :, d])[δ_qxs[c, :, d]])) == log(ϵ_qxs[c, d])
-                sf_α_qfe[a=acts, r=reg; δ_act[a, r]], log(sum(Vector(α_qfe[:, a, r])[δ_evfp[:, a, r]])) == log(ϵ_qfe[a, r])
-                sf_α_qes2[e=endws, r=reg], log(sum(Vector(α_qes2[e, :, r])[δ_evfp[e, :, r]])) == log(ϵ_qes2[e, r])
-                sf_α_qfdqfm[c=comm, a=acts, r=reg; δ_qfa[c, a, r]], log(sum(α_qfdqfm[:, c, a, r])) == log(ϵ_qfdqfm[c, a, r])
-                sf_α_qpdqpm[c=comm, r=reg], log(sum(α_qpdqpm[:, c, r])) == log(ϵ_qpdqpm[c, r])
-                sf_α_qgdqgm[c=comm, r=reg; δ_qga[c, r]], log(sum(α_qgdqgm[:, c, r])) == log(ϵ_qgdqgm[c, r])
-                sf_α_qidqim[c=comm, r=reg; δ_qia[c, r]], log(sum(α_qidqim[:, c, r])) == log(ϵ_qidqim[c, r])
-                sf_α_qia[r=reg], log(sum(Vector(α_qia[:, r])[δ_qia[:, r]])) == log(ϵ_qia[r])
-                sf_α_qga[r=reg], log(sum(Vector(α_qga[:, r])[δ_qga[:, r]])) == log(ϵ_qga[r])
-                sf_α_qfa[a=acts, r=reg; δ_act[a,r]], log(sum(Vector(α_qfa[:, a, r])[δ_qfa[:, a, r]])) == log(ϵ_qfa[a, r])
-                sf_α_qintva[a=acts, r=reg; δ_act[a,r]], log(sum(α_qintva[["int", "va"], a, r])) == log(ϵ_qintva[a, r])
-                sf_α_qinv, log(sum(α_qinv)) == log(ϵ_qinv)
-                sf_save, log.(σsave .+ σyp .+ σyg) .== log(1)
+                sf_α_qxs[c=comm, d=reg], tfun(sum(Vector(α_qxs[c, :, d])[δ_qxs[c, :, d]])) == tfun(ϵ_qxs[c, d])
+                sf_α_qfe[a=acts, r=reg; δ_act[a, r]], tfun(sum(Vector(α_qfe[:, a, r])[δ_evfp[:, a, r]])) == tfun(ϵ_qfe[a, r])
+                sf_α_qes2[e=endws, r=reg], tfun(sum(Vector(α_qes2[e, :, r])[δ_evfp[e, :, r]])) == tfun(ϵ_qes2[e, r])
+                sf_α_qfdqfm[c=comm, a=acts, r=reg; δ_qfa[c, a, r]], tfun(sum(Vector(α_qfdqfm[:, c, a, r])[[δ_vdfp[c,a,r],δ_vmfp[c,a,r]]])) == tfun(ϵ_qfdqfm[c, a, r])
+                sf_α_qpdqpm[c=comm, r=reg], tfun(sum(α_qpdqpm[:, c, r])) == tfun(ϵ_qpdqpm[c, r])
+                sf_α_qgdqgm[c=comm, r=reg; δ_qga[c, r]], tfun(sum(Vector(α_qgdqgm[:, c, r])[[δ_vdgp[c,r],δ_vmgp[c,r]]])) == tfun(ϵ_qgdqgm[c, r])
+                sf_α_qidqim[c=comm, r=reg; δ_qia[c, r]], tfun(sum(Vector(α_qidqim[:, c, r])[[δ_vdip[c,r],δ_vmip[c,r]]])) == tfun(ϵ_qidqim[c, r])
+                sf_α_qia[r=reg], tfun(sum(Vector(α_qia[:, r])[δ_qia[:, r]])) == tfun(ϵ_qia[r])
+                sf_α_qga[r=reg], tfun(sum(Vector(α_qga[:, r])[δ_qga[:, r]])) == tfun(ϵ_qga[r])
+                sf_α_qfa[a=acts, r=reg; δ_act[a,r]], tfun(sum(Vector(α_qfa[:, a, r])[δ_qfa[:, a, r]])) == tfun(ϵ_qfa[a, r])
+                sf_α_qintva[a=acts, r=reg; δ_act[a,r]], tfun(sum(α_qintva[["int", "va"], a, r])) == tfun(ϵ_qintva[a, r])
+                sf_α_qinv, tfun(sum(α_qinv)) == tfun(ϵ_qinv)
+                sf_save, tfun.(σsave .+ σyp .+ σyg) .== tfun(1)
 
                 # Shares (helpers)
-                e_σ_vp[c=comm, r=reg], log(σ_vp[c, r]) + log(sum(ppd[:, r] .* qpd[:, r] .+ ppm[:, r] .* qpm[:, r])) == log(ppd[c, r] .* qpd[c, r] + ppm[c, r] .* qpm[c, r])
-                e_σ_vdp[c=comm, r=reg], log(σ_vdp[c, r]) + log(ppd[c, r] .* qpd[c, r] .+ ppm[c, r] .* qpm[c, r]) == log(ppd[c, r] .* qpd[c, r])
-                e_σ_vg[c=comm, r=reg; δ_qga[c, r]], log(σ_vg[c, r]) + log(sum(Vector(pgd[:, r] .* qgd[:, r] .+ pgm[:, r] .* qgm[:, r])[δ_qga[:, r]])) == log(pgd[c, r] * qgd[c, r] + pgm[c, r] * qgm[c, r])
-                e_σ_vdg[c=comm, r=reg; δ_qga[c, r]], log(σ_vdg[c, r]) + log(pgd[c, r] .* qgd[c, r] .+ pgm[c, r] .* qgm[c, r]) == log(pgd[c, r] .* qgd[c, r])
-                e_σ_vi[c=comm, r=reg; δ_qia[c, r]], log(σ_vi[c, r]) + log(sum(Vector(pid[:, r] .* qid[:, r] .+ pim[:, r] .* qim[:, r])[δ_qia[:, r]])) == log(pid[c, r] * qid[c, r] + pim[c, r] * qim[c, r])
-                e_σ_vdi[c=comm, r=reg; δ_qia[c, r]], log(σ_vdi[c, r]) + log(pid[c, r] .* qid[c, r] .+ pim[c, r] .* qim[c, r]) == log(pid[c, r] .* qid[c, r])
-                e_σ_vf[c=comm, a=acts, r=reg; δ_qfa[c, a, r]], log(σ_vf[c, a, r]) + log(sum(Vector(pfd[:, a, r] .* qfd[:, a, r] .+ pfm[:, a, r] .* qfm[:, a, r])[δ_qfa[:, a, r]])) == log(pfd[c, a, r] .* qfd[c, a, r] + pfm[c, a, r] .* qfm[c, a, r])
-                e_σ_vdf[c=comm, a=acts, r=reg; δ_qfa[c, a, r]], log(σ_vdf[c, a, r]) + log(pfd[c, a, r] .* qfd[c, a, r] .+ pfm[c, a, r] .* qfm[c, a, r]) == log(pfd[c, a, r] .* qfd[c, a, r])
-                e_σ_vif[a=acts, r=reg; δ_act[a,r]], log(σ_vif[a, r]) + log(pva[a, r] * qva[a, r] + pint[a, r] * qint[a, r]) == log(pint[a, r] * qint[a, r])
-                e_σ_vff[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], log(σ_vff[e, a, r]) + log(sum(Vector(pfe[:, a, r] .* qfe[:, a, r])[δ_evfp[:, a, r]])) == log(pfe[e, a, r] * qfe[e, a, r])
-                e_σ_vtwr[m=marg, c=comm, s=reg, d=reg; δ_vtwr[m, c, s, d]], log(σ_vtwr[m, c, s, d]) + log(pcif[c, s, d] * qxs[c, s, d]) == log(pt[m] * qtmfsd[m, c, s, d])
-                e_σ_qxs[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], log(σ_qxs[c, s, d]) + log(sum(Vector(pcif[c, :, d] .* qxs[c, :, d])[δ_qxs[c, :, d]])) == log(pcif[c, s, d] .* qxs[c, s, d])
+                e_σ_vp[c=comm, r=reg], tfun(σ_vp[c, r]) + tfun(sum(ppd[:, r] .* qpd[:, r] .+ ppm[:, r] .* qpm[:, r])) == tfun(ppd[c, r] .* qpd[c, r] + ppm[c, r] .* qpm[c, r])
+                e_σ_vdp[c=comm, r=reg], tfun(σ_vdp[c, r]) + tfun(ppd[c, r] .* qpd[c, r] .+ ppm[c, r] .* qpm[c, r]) == tfun(ppd[c, r] .* qpd[c, r])
+                e_σ_vg[c=comm, r=reg; δ_vdgp[c, r] || δ_vmgp[c, r]], tfun(σ_vg[c, r]) + tfun(sum(Vector(pgd[:, r] .* qgd[:, r])[δ_vdgp[:,r]]) + sum(Vector(pgm[:, r] .* qgm[:, r])[δ_vmgp[:,r]])) == tfun(sum([pgd[c, r] * qgd[c, r], pgm[c, r] * qgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]]))
+                e_σ_vdg[c=comm, r=reg; δ_vdgp[c, r] && δ_vmgp[c, r]], tfun(σ_vdg[c, r]) + tfun(sum([pgd[c, r] .* qgd[c, r],pgm[c, r] .* qgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]])) == tfun(pgd[c, r] .* qgd[c, r])
+                e_σ_vi[c=comm, r=reg; δ_vdip[c, r] || δ_vmip[c, r]], tfun(σ_vi[c, r]) + tfun(sum(Vector(pid[:, r] .* qid[:, r])[δ_vdip[:, r]]) + sum(Vector(pim[:, r] .* qim[:, r])[δ_vmip[:, r]])) == tfun(sum([pid[c, r] * qid[c, r], pim[c, r] * qim[c, r]][[δ_vdip[c,r], δ_vmip[c,r]]]))
+                e_σ_vdi[c=comm, r=reg; δ_vdip[c, r] && δ_vmip[c, r]], tfun(σ_vdi[c, r]) + tfun(sum([pid[c, r] .* qid[c, r], pim[c, r] .* qim[c, r]][[δ_vdip[c, r], δ_vmip[c,r]]])) == tfun(pid[c, r] .* qid[c, r])
+                e_σ_vf[c=comm, a=acts, r=reg; δ_vdfp[c, a, r] || δ_vmfp[c, a, r]], tfun(σ_vf[c, a, r]) + tfun(sum(Vector(pfd[:, a, r] .* qfd[:, a, r])[δ_vdfp[:,a,r]]) + sum(Vector(pfm[:, a, r] .* qfm[:, a, r])[δ_vmfp[:,a,r]])) == tfun(sum([pfd[c, a, r] .* qfd[c, a, r],pfm[c, a, r] .* qfm[c, a, r]][[δ_vdfp[c,a,r], δ_vmfp[c,a,r]]]))
+                e_σ_vdf[c=comm, a=acts, r=reg; δ_vdfp[c, a, r] && δ_vmfp[c, a, r]], tfun(σ_vdf[c, a, r]) + tfun(sum([pfd[c, a, r] .* qfd[c, a, r], pfm[c, a, r] .* qfm[c, a, r]][[δ_vdfp[c,a,r], δ_vmfp[c,a,r]]])) == tfun(pfd[c, a, r] .* qfd[c, a, r])
+                e_σ_vif[a=acts, r=reg; δ_act[a,r]], tfun(σ_vif[a, r]) + tfun(pva[a, r] * qva[a, r] + pint[a, r] * qint[a, r]) == tfun(pint[a, r] * qint[a, r])
+                e_σ_vff[e=endw, a=acts, r=reg; δ_evfp[e, a, r]], tfun(σ_vff[e, a, r]) + tfun(sum(Vector(pfe[:, a, r] .* qfe[:, a, r])[δ_evfp[:, a, r]])) == tfun(pfe[e, a, r] * qfe[e, a, r])
+                e_σ_vtwr[m=marg, c=comm, s=reg, d=reg; δ_vtwr[m, c, s, d]], tfun(σ_vtwr[m, c, s, d]) + tfun(pcif[c, s, d] * qxs[c, s, d]) == tfun(pt[m] * qtmfsd[m, c, s, d])
+                e_σ_qxs[c=comm, s=reg, d=reg; δ_qxs[c, s, d]], tfun(σ_qxs[c, s, d]) + tfun(sum(Vector(pcif[c, :, d] .* qxs[c, :, d])[δ_qxs[c, :, d]])) == tfun(pcif[c, s, d] .* qxs[c, s, d])
 
                 e_σ_qinv[r=reg], σ_qinv[r] == psave[r] * qsave[r] / sum(psave .* qsave)
-                e_σ_ρ[r=reg], log((kb[r] * pinv[r]) * σ_ρ[r]) == log(sum(Array(pes[:, :, r] .* qes[:, :, r])[δ_evfp[:, :, r]]))
+                e_σ_ρ[r=reg], tfun((kb[r] * pinv[r]) * σ_ρ[r]) == tfun(sum(Array(pes[:, :, r] .* qes[:, :, r])[δ_evfp[:, :, r]]))
             end
         )
 

@@ -3,7 +3,45 @@ module GlobalTradeAnalysisProjectModelV7
 export generate_starting_values, get_sample_data, solve_model, calculate_ev, calculate_expenditure, calibrate, calculate_gdp, aggregate_data, aggregate_data_legacy, model_container_struct, build_model!, initialize_model!, extract_model!, solve_model!,generate_calibration_inputs, generate_initial_model, run_model!, rebuild_model!
 
 using NamedArrays, Ipopt, JuMP, JLD2
-import ComputableGeneralEquilibriumHelpers: cde, ces
+import ComputableGeneralEquilibriumHelpers: cde
+
+function ces(y, p, α, σ, γ, c)
+   if σ == 1
+      y / (γ * prod((α ./ p) .^ α)) * (α ./ p)
+   elseif σ == 0
+      y .* α ./ γ
+   elseif σ > 0
+      α = Vector(α)
+      toRet = Vector((y / γ) .* ((α .* γ .* c) ./ (p)) .^ σ)
+      toRet[α.==0] .= 0
+      return (toRet)
+   else
+      σ_adj = fill(σ, length(p))
+      σ_adj[Vector(α).==0] .= 1
+      toret = (y / γ) .* ((α .* γ .* c) ./ (p)) .^ σ_adj
+      return (toret)
+   end
+end
+
+# function ces(y, p, α, σ, γ, ex)
+#    if σ == 1
+#       y / (γ * prod((α ./ p) .^ α)) * (α ./ p)
+#    elseif σ == 0
+#       y .* α ./ γ
+#    elseif σ > 0
+#       α = Vector(α)
+#       c = 1 / γ * sum((α .^ σ) .* (p .^ (1.0 - σ)))^(1.0 / (1.0 - σ))
+#       toRet = Vector((y / γ) .* ((α .* γ .* c) ./ (p)) .^ σ)
+#       toRet[α.==0] .= 0
+#       return (toRet)
+#    else
+#       σ_adj = fill(σ, length(p))
+#       σ_adj[Vector(α).==0] .= 1
+#       c = 1 / γ * sum((α .^ σ_adj) .* (p .^ (1 - σ)))^(1 / (1 - σ))
+#       toret = (y / γ) .* ((α .* γ .* c) ./ (p)) .^ σ_adj
+#       return (toret)
+#    end
+# end
 
 """
     mutable struct model_container_struct
