@@ -53,11 +53,11 @@ function generate_starting_values(; hSets, hData, hParameters)
     p_max = 1e+8
     t_min = 1e-8
     t_max = 1e+2
-    α_min = 1e-8
+    α_min = 1e-40
     α_max = 1
     γ_min = 1e-8
     ϵ_min = 1e-8
-    σ_min = 0
+    σ_min = 1e-40
     y_min = 1e-8
     y_max = 1e12
     v_min = 1e-12
