@@ -22,7 +22,6 @@ function run_model!( model_container; max_iter=50, constr_viol_tol=1e-8, bound_p
     initialize_model!(model_container)
     report_start && report_starting_violations(model_container.model, constr_viol_tol)
 
-    # solve_model
     solve_model!(model_container; max_iter=max_iter, constr_viol_tol=constr_viol_tol, bound_push=bound_push)
 
     if is_solved_and_feasible(model_container.model)

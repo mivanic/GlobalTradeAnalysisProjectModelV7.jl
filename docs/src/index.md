@@ -71,7 +71,9 @@ Version 1.0 supports Julia 1.10 and later. The documented workflow uses
 `get_sample_data`, `generate_initial_model`, `generate_calibration_inputs`,
 `rebuild_model!`, and `run_model!`. Most callers can carry over their 0.1
 workflow. Use `direct_benchmark=true` to opt into direct benchmark construction.
-Existing legacy entry points remain available.
+Version 1.0 removes `calibrate` and `solve_model`. Replace `calibrate` with
+`generate_calibration_inputs` followed by `run_model!`, as described above.
+For simulations, replace `solve_model` with `run_model!` on a model container.
 
 For your own data, provide lowercase GTAP header keys and labelled arrays in the
 order expected by each header. For example, `vcif` is indexed by commodity,

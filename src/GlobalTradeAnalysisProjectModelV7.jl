@@ -1,6 +1,6 @@
 module GlobalTradeAnalysisProjectModelV7
 
-export generate_starting_values, get_sample_data, solve_model, calculate_ev, calculate_expenditure, calibrate, calculate_gdp, aggregate_data, aggregate_data_legacy, model_container_struct, build_model!, initialize_model!, extract_model!, solve_model!,generate_calibration_inputs, generate_initial_model, run_model!, rebuild_model!
+export generate_starting_values, get_sample_data, calculate_ev, calculate_expenditure, calculate_gdp, aggregate_data, aggregate_data_legacy, model_container_struct, build_model!, initialize_model!, extract_model!, solve_model!, generate_calibration_inputs, generate_initial_model, run_model!, rebuild_model!
 
 using NamedArrays, Ipopt, JuMP, JLD2
 import ComputableGeneralEquilibriumHelpers: cde
@@ -69,8 +69,6 @@ include("./helpers/prepare_quantities.jl")
 include("./helpers/prepare_initial_calibrated_parameters.jl")
 
 # The main model function
-include("./solve_model.jl")
-include("./calibrate.jl")
 include("./calculate_ev.jl")
 include("./calculate_expenditure.jl")
 include("./calculate_gdp.jl")
