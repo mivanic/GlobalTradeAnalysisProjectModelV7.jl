@@ -76,7 +76,15 @@ function generate_calibration_inputs(model_container, start_data)
     fixed["β_qpa"] .= false
     fixed["ϵ_qpdqpm"] = NamedArray(trues(size(data["ϵ_qpdqpm"])), names(data["ϵ_qpdqpm"]))
     fixed["σ_vp"] = NamedArray(trues(size(data["σ_vp"])), names(data["σ_vp"]))
-    fixed["σ_vp"][1, :] .= false
+    #fixed["σ_vp"][1, :] .= false
+    for j in axes(start_data["vmpp"], 2),
+        i = findfirst(!iszero, view(start_data["vmpp"], :, j))
+
+        if !isnothing(i)
+            fixed["σ_vp"][i, j] = false
+        end
+    end
+
     fixed["σ_vdp"] = NamedArray(trues(size(data["σ_vdp"])), names(data["σ_vdp"]))
     fixed["up"] = NamedArray(trues(size(data["up"])), names(data["up"])...)
 
@@ -88,6 +96,14 @@ function generate_calibration_inputs(model_container, start_data)
     fixed["α_qga"] .= false
     fixed["σ_vg"] = NamedArray(trues(size(data["σ_vg"])), names(data["σ_vg"]))
     fixed["σ_vg"][1, :] .= false
+    # for j in axes(start_data["vmgp"], 2),
+    #     i = findfirst(!iszero, view(start_data["vmgp"], :, j))
+
+    #     if !isnothing(i)
+    #         fixed["σ_vg"][i, j] = false
+    #     end
+    # end
+
     fixed["σ_vdg"] = NamedArray(trues(size(data["σ_vdg"])), names(data["σ_vdg"]))
     fixed["ϵ_qgdqgm"] = NamedArray(trues(size(data["ϵ_qgdqgm"])), names(data["ϵ_qgdqgm"]))
     fixed["ϵ_qga"] = NamedArray(trues(size(data["ϵ_qga"])), names(data["ϵ_qga"])...)
@@ -101,6 +117,13 @@ function generate_calibration_inputs(model_container, start_data)
     fixed["α_qia"] .= false
     fixed["σ_vi"] = NamedArray(trues(size(data["σ_vi"])), names(data["σ_vi"]))
     fixed["σ_vi"][1, :] .= false
+    # for j in axes(start_data["vmip"], 2),
+    #     i = findfirst(!iszero, view(start_data["vmip"], :, j))
+
+    #     if !isnothing(i)
+    #         fixed["σ_vi"][i, j] = false
+    #     end
+    # end
     fixed["σ_vdi"] = NamedArray(trues(size(data["σ_vdi"])), names(data["σ_vdi"]))
     fixed["ϵ_qidqim"] = NamedArray(trues(size(data["ϵ_qidqim"])), names(data["ϵ_qidqim"]))
     fixed["ϵ_qia"] = NamedArray(trues(size(data["ϵ_qia"])), names(data["ϵ_qia"])...)
