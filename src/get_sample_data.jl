@@ -6,10 +6,10 @@ Returns a small sample data set from publicly available version 9 of the GTAP da
 ### Args:
 - None
 
-### Retruns:
+### Returns:
 A named tuple with
 - `hData`: a dictionary with sample aggregated data
-- `hParamters`: a dictionary with sample aggregated parameters
+- `hParameters`: a dictionary with sample aggregated parameters
 - `hSets`: a dictionary with sample aggregated sets
        
 ### Example:
@@ -19,5 +19,14 @@ A named tuple with
 `
 """
 function get_sample_data()
-    return JLD2.load_object(joinpath(@__DIR__, ".", "assets", "example.jld2"))
+    sample = JLD2.load_object(joinpath(@__DIR__, "assets", "example.jld2"))
+    # Rebuild the serialized label indexes under the running Julia version.
+    for inputs in (sample.hData, sample.hParameters)
+        for (key, value) in inputs
+            if value isa NamedArray
+                inputs[key] = NamedArray(Array(value), Tuple(names(value)), Tuple(dimnames(value)))
+            end
+        end
+    end
+    return sample
 end
