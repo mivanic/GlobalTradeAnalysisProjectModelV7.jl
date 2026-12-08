@@ -1,4 +1,11 @@
-function prepare_initial_calibrated_parameters(; data, sets, parameters, hData)
+function benchmark_cde_coefficients(price, quantity, population, utility, substitution, expansion;
+                                    income=sum(price .* quantity))
+    index = utility .^ (expansion .* substitution) .* (price .* population ./ income) .^ substitution
+    weights = price .* quantity ./ income ./ substitution
+    return weights ./ (sum(weights) .* index)
+end
+
+function prepare_initial_calibrated_parameters(; data, sets, parameters, hData, direct_benchmark=false)
 
     # Read all parameters
     (; esubt, esubc, esubva, esubd, etraq, esubq, subpar, incpar, esubg, etrae, esubm, esubs, endowflag) = NamedTuple(Dict(Symbol(k) => parameters[k] for k ∈ keys(parameters)))
@@ -114,58 +121,29 @@ function prepare_initial_calibrated_parameters(; data, sets, parameters, hData)
 
     σsave = 1 .- σyp .- σyg
 
-
-    yp_expanded = permutedims(repeat(yp, inner=[1, size(qpd, 1)]), [2, 1])
-    β_qpa_help = (qpd .+ qpm) ./ (subpar ./ (yp_expanded .^ subpar))
-    β_qpa = β_qpa_help ./ Array(repeat(mapslices(sum, β_qpa_help, dims=1), inner=[size(β_qpa_help, 1), 1]))
-
-    cy = NamedArray(mapslices(sum, qpa .* ppa, dims=1)[1, :], names(qpa, 2))
-
-
-    m = JuMP.Model(Ipopt.Optimizer)
-    @variables(m,
-        begin
-            1e-8 <= β2[comm]
-            1e-8 <= u3
-            pop2
-            qpa2[comm]
-            ppa2[comm]
-            #1e-8 <= cy2
-            subpar2[comm]
-            incpar2[comm]
+    if direct_benchmark
+        data["uepriv"] .= vec(sum(Array(qpa .* ppa .* incpar); dims=1)) ./ yp
+        weighted_income = yp .* data["uepriv"] .+ yg .+ data["psave"] .* data["qsave"]
+        σyp = yp .* data["uepriv"] ./ weighted_income
+        σyg = yg ./ weighted_income
+        σsave = 1 .- σyp .- σyg
+        data["uelas"] .= weighted_income ./ y
+        for r in axes(qfe, 3)
+            data["pfactor"][r] = sum(qfe[:, :, r] .* data["peb"][:, :, r]) / sum(qfe[:, :, r])
         end
-    )
+        data["pfactwld"] = sum(qfe .* data["peb"]) / sum(qfe)
+    end
 
-    @constraints(m,
-        begin
-            c1, log.([Vector(qpa2 ./ pop2); 1]) .== log.(cde(Vector(1 .- subpar2), Vector(β2), Vector(incpar2), u3, Vector(ppa2), sum(ppa2 .* qpa2) ./ pop2))
+
+    u2 = copy(up)
+    β = copy(ppa)
+    for r in axes(ppa, 2)
+        implied = benchmark_cde_coefficients(ppa[:, r], qpa[:, r], pop[r], u2[r],
+                                             subpar[:, r], incpar[:, r])
+        if !all(x -> isfinite(x) && x > 0, implied)
+            throw(ArgumentError("Cannot calculate positive benchmark CDE coefficients in region $(reg[r])"))
         end
-    )
-    u2 = NamedArray(ones(length(reg)), reg)
-    β = NamedArray(ones(length(comm), length(reg)), (comm,reg))
-
-    delete(m,all_constraints(m;include_variable_in_set_constraints=false)[1])
-
-    for r ∈ reg
-        set_start_value(u3, 0.1)
-        set_start_value.(β2, 0.1)
-        #fix.(cy2, cy[r])
-        #fix.(u3, cy[r] / pop[r];force = true)
-        fix.(u3, 100;force = true)
-        fix.(pop2, pop[r])
-        fix.(Vector(qpa2[comm]), qpa[comm, r])
-        fix.(Vector(ppa2[comm]), ppa[comm, r])
-        fix.(Vector(subpar2[comm]), subpar[comm, r])
-        fix.(Vector(incpar2[comm]), incpar[comm, r])
-        #fix.(Vector(β2)[1],1; force = true)
-        optimize!(m)
-        if !is_solved_and_feasible(m)
-            #println("Utility not found for $r")
-            #save_object("output.jld2",Dict("cy2"=>cy[r], "pop2"=>pop[r], "qpa2"=>qpa[comm, r], "ppa2"=>ppa[comm, r], "subpar2"=>subpar[comm, r], "incpar2"=>incpar[comm, r]))
-            throw("Could not solve for initial utility in $r")
-        end
-        u2[r] .= value(u3)
-        β[comm,r] .= Vector(value.(β2))
+        β[:, r] .= implied
     end
 
     # Household domestic/imported sourcing
@@ -186,6 +164,10 @@ function prepare_initial_calibrated_parameters(; data, sets, parameters, hData)
     output = yg ./ pgov
 
     (α_qga, γ_qga) = ces_parameters(sigma, sigma_expanded, prices, quantities, output)
+    if direct_benchmark
+        # The model's government demand equation uses expenditure shares.
+        α_qga .= (qga .* pga) ./ reshape(Array(yg), 1, :)
+    end
 
     # Government consumption sourcing
     prices = permutedims(cat(pgd, pgm, dims=3), [3, 1, 2])

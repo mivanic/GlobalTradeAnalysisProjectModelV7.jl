@@ -1,4 +1,25 @@
-function prepare_quantities(; data, parameters, sets, hData)
+function prepare_benchmark_prices!(data, hData)
+    # Domestic, imported, and supplier-side factor prices define quantity units.
+    # Convert the observed values at other valuation points using those units.
+    function set_price!(key, numerator, denominator)
+        active = Array(denominator) .> 0
+        data[key][active] .= Array(numerator)[active] ./ Array(denominator)[active]
+    end
+    for (price, purchaser, basic) in (
+        ("pfd", "vdfp", "vdfb"), ("pfm", "vmfp", "vmfb"),
+        ("ppd", "vdpp", "vdpb"), ("ppm", "vmpp", "vmpb"),
+        ("pgd", "vdgp", "vdgb"), ("pgm", "vmgp", "vmgb"),
+        ("pid", "vdip", "vdib"), ("pim", "vmip", "vmib"),
+        ("peb", "evfb", "evos"), ("pfe", "evfp", "evos"),
+        ("pfob", "vfob", "vxsb"), ("pcif", "vcif", "vxsb"), ("pmds", "vmsb", "vxsb"),
+    )
+        set_price!(price, hData[purchaser], hData[basic])
+    end
+    set_price!("ps", hData["maks"], hData["makb"])
+    return nothing
+end
+
+function prepare_quantities(; data, parameters, sets, hData, direct_benchmark=false)
 
     # Read all prices
     (; pint, pva, po, pfa, pfe, pfm, ps, pds, ppm, pes, pgm, pim, pcgdswld, psave, pmds, pt, pinv, walras_sup, ppa, ppd, pgd, pga, peb, tpd, pms, tpm, tgd, tgm, tid, tim, tfd, tfm, to, pfd, tfe, pfob, txs, pcif, tms, fincome, y, yg, yp) = NamedTuple(Dict(Symbol(k) => data[k] for k ∈ keys(data)))
@@ -61,14 +82,14 @@ function prepare_quantities(; data, parameters, sets, hData)
     vim = hData["vmip"]
     qim = vim ./ pim
 
-    qia = qid .+ qim
+    qia = direct_benchmark ? (vdip .+ vim) ./ data["pia"] : qid .+ qim
 
     vinv = NamedArray((mapslices(sum, vdip .+ vim, dims=1))[1, :], names(qid, 2))
     qinv = NamedArray(mapslices(sum, qia, dims=1)[1, :], reg) #vinv ./ pinv
 
     qms = NamedArray(mapslices(sum, hData["vmsb"], dims = [2])[:,1,:] ./ pms, (comm, reg)) #NamedArray(mapslices(sum, qfm, dims=2)[:, 1, :] .+ qpm .+ qgm .+ qim, names(qpm))
 
-    vxs = hData["vmsb"]
+    vxs = direct_benchmark ? hData["vxsb"] .* pmds : hData["vmsb"]
     qxs = vxs ./ pmds
 
     vtmfsd = hData["vtwr"]

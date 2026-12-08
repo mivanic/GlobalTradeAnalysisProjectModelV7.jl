@@ -1,5 +1,5 @@
 """
-    generate_initial_model(; hSets, hData, hParameters)
+    generate_initial_model(; hSets, hData, hParameters, direct_benchmark=false, report_start=false)
 
 Produces an initial model container based on data, parameters and sets.
 
@@ -7,6 +7,9 @@ Produces an initial model container based on data, parameters and sets.
 - `hSet`: a dictionary of sets
 - `hData`: a dictionary of data
 - `hParameters`: a dictionary of parameters
+- `direct_benchmark`: construct benchmark prices, quantities, and calibration
+  coefficients directly from the input data
+- `report_start`: print equation residuals at the initialized benchmark
 
 ## Returns:
 
@@ -26,10 +29,17 @@ generate_initial_model(; hSets, hData, hParameters)
 ``
 
 """
-function generate_initial_model(; hSets, hData, hParameters, model=JuMP.Model(Ipopt.Optimizer))
-    (; sets, parameters, data, fixed, lower, upper) = generate_starting_values(; hSets, hData, hParameters)
+function generate_initial_model(; hSets, hData, hParameters, model=JuMP.Model(Ipopt.Optimizer),
+                                direct_benchmark=false, report_start=false)
+    (; sets, parameters, data, fixed, lower, upper) =
+        generate_starting_values(; hSets, hData, hParameters, direct_benchmark)
     mc = model_container_struct(model, data, parameters, sets, fixed, lower, upper)
+    if direct_benchmark
+        calibration = generate_calibration_inputs(mc, data)
+        mc.data = calibration.data_calibration
+    end
     build_model!(mc)
     initialize_model!(mc)
+    report_start && report_starting_violations(mc.model, 1e-8)
     return mc
 end

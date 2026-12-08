@@ -1,5 +1,5 @@
 """
-    generate_starting_values(; hSets, hData, hParameters)
+    generate_starting_values(; hSets, hData, hParameters, direct_benchmark=false)
 
 Produces starting values for all required variables in the model. This is typically not called by the user; instead, this is invoked in the process of producing the initial model.
 
@@ -7,13 +7,14 @@ Produces starting values for all required variables in the model. This is typica
 - `hSets`: a dictionary of sets
 - `hData`: a dictionary of data
 - `hParameters`: a dictionary of parameters
+- `direct_benchmark`: reconstruct prices and quantities from benchmark value flows and tax wedges
 
 ### Returns:
 
 A named tuple with six elements: sets `sets`, parameters `parameters`, data `data`, closure `fixed`, lower bounds `lower`, and upper bounds `upper`
 
 """
-function generate_starting_values(; hSets, hData, hParameters)
+function generate_starting_values(; hSets, hData, hParameters, direct_benchmark=false)
 
     (sets) = prepare_sets(hSets=hSets, hParameters=hParameters)
 
@@ -22,10 +23,11 @@ function generate_starting_values(; hSets, hData, hParameters)
     data = prepare_initial_values(sets=sets, hData=hData, hParameters=hParameters)
 
     data = prepare_taxes(data=data, hData=hData)
+    direct_benchmark && prepare_benchmark_prices!(data, hData)
 
-    data = prepare_quantities(data=data, parameters=parameters, sets=sets, hData=hData)
+    data = prepare_quantities(; data, parameters, sets, hData, direct_benchmark)
 
-    (; parameters, data) = prepare_initial_calibrated_parameters(data=data, sets=sets, parameters=parameters, hData=hData)
+    (; parameters, data) = prepare_initial_calibrated_parameters(; data, sets, parameters, hData, direct_benchmark)
 
     # Prepare a set of fixed parameters
     (; comm, reg) = NamedTuple(Dict(Symbol(k) => sets[k] for k ∈ ["comm", "reg"]))
