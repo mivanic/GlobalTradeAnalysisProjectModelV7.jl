@@ -11,8 +11,9 @@ variable values to the data (model_container.data)
 
 ### Optional args:
 - `max_iter`: maximum number of iterations
-- `constr_viol_tol`: accuracy for constraint satisfaction
-- `bound_push`: mandatory move of the starting values from constraint bounds
+- `constr_viol_tol`: threshold for reporting initial residuals and a solver
+  tolerance for optimizers that accept this option
+- `bound_push`: initial distance from bounds for optimizers that accept this option
 - `report_start`: print the maximum initial violation per equation family and the worst variable bound violation
 
 """

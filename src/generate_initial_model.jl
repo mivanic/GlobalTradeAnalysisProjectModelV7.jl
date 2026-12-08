@@ -14,7 +14,7 @@ Produces an initial model container based on data, parameters and sets.
 ## Returns:
 
 A model container with the following elements:
-- `model`: an empty Ipopt model
+- `model`: a JuMP model initialized with the benchmark data
 - `data`: a dictionary of data (variables in the model)
 - `parameters`: a dictionary of parameter values
 - `sets`: a dictionary of sets
@@ -29,7 +29,7 @@ generate_initial_model(; hSets, hData, hParameters)
 ``
 
 """
-function generate_initial_model(; hSets, hData, hParameters, model=JuMP.Model(Ipopt.Optimizer),
+function generate_initial_model(; hSets, hData, hParameters, model=JuMP.Model(NewtonJuMP.Optimizer),
                                 direct_benchmark=false, report_start=false)
     (; sets, parameters, data, fixed, lower, upper) =
         generate_starting_values(; hSets, hData, hParameters, direct_benchmark)

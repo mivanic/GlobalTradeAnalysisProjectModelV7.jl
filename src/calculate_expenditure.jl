@@ -1,5 +1,5 @@
 """
-        calculate_expenditure(; sets, data0, data1, parameters, max_iter=50, constr_viol_tol=1e-5, bound_push=1e-15)
+        calculate_expenditure(; sets, data0, data1, parameters, model, max_iter=50, constr_viol_tol=1e-5, bound_push=1e-15)
 
 Calculate the expenditure at post simulation utility (in data1) at original prices (data0)
 
@@ -12,6 +12,7 @@ Calculate the expenditure at post simulation utility (in data1) at original pric
 
 ### Optional args:
 
+- `model`: an empty JuMP model, using NewtonJuMP by default
 - `max_iter`: maximum number of iterations
 - `constr_viol_tol`: accuracy for constraint satisfaction
 - `bound_push`: mandatory move of the starting values from constraint bounds
@@ -20,16 +21,14 @@ Calculate the expenditure at post simulation utility (in data1) at original pric
 
 A vector of expenditures.
 """
-function calculate_expenditure(; sets, data0, data1, parameters, max_iter=50, constr_viol_tol=1e-5, bound_push=1e-15)
+function calculate_expenditure(; sets, data0, data1, parameters, model=JuMP.Model(NewtonJuMP.Optimizer),
+                               max_iter=50, constr_viol_tol=1e-5, bound_push=1e-15)
 
     # Read  sets
     (; reg, comm) = NamedTuple(Dict(Symbol(k) => sets[k] for k ∈ keys(sets)))
 
     # Read hard parameters
     (; subpar, incpar) = NamedTuple(Dict(Symbol(k) => parameters[k] for k ∈ keys(parameters)))
-
-    # Set up the model
-    model = JuMP.Model(Ipopt.Optimizer)
 
     # Set up the general constraints
     p_min = 1e-8
@@ -135,12 +134,12 @@ function calculate_expenditure(; sets, data0, data1, parameters, max_iter=50, co
     for vv ∈ ["u","σyp","σyg","β_qpa","α_qga","pop"]
         fix.(Array(model[Symbol(vv)]), data1[vv]; force = true)
     end
-    set_attribute(model, "max_iter", max_iter)
-    set_attribute(model, "constr_viol_tol", constr_viol_tol)
-    set_attribute(model, "bound_push", bound_push)
+    set_solver_options!(model; max_iter, constr_viol_tol, bound_push)
 
     # Solve
     optimize!(model)
+    is_solved_and_feasible(model) ||
+        error("Expenditure solve failed with status $(termination_status(model)): $(raw_status(model))")
 
     # Save results
     results = merge(Dict(

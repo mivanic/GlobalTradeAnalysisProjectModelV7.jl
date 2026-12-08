@@ -1,6 +1,6 @@
 # Introduction
 
-This package is intended to allow the user to run the standard GTAP model v 7 in levels and completely in Julia (JuMP, Ipopt).
+This package runs the standard GTAP version 7 model in levels using JuMP and NewtonJuMP.
 
 
 Install:
@@ -64,6 +64,20 @@ use `generate_calibration_inputs(mc, deepcopy(mc.data))` and load its
 `data_calibration` and `fixed_calibration` before running `run_model!`. Save the
 original `mc.fixed` before that step and restore it before `rebuild_model!`.
 Check `is_solved_and_feasible(mc.model)` before using the result.
+
+## Solver
+
+NewtonJuMP is the default for model solves and expenditure calculation. It
+solves systems with one equation per free variable, so keep that count balanced
+when modifying a closure. Use `max_iter` to control iteration limits.
+NewtonJuMP uses its own convergence and bound handling. The
+`constr_viol_tol` and `bound_push` keywords still configure a supplied solver
+that supports those attributes. `report_start` uses `constr_viol_tol` to filter
+the initial residual report.
+
+Pass a JuMP model with your chosen optimizer as `model` to
+`generate_initial_model`, `rebuild_model!`, or `calculate_expenditure` to override
+the default.
 
 ## Package version 1.0
 

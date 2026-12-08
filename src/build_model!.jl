@@ -1,7 +1,8 @@
 """
     build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15)
 
-Builds the GTAP model in the provided model container (`mc`) which has an empty Ipopt model. This function is not typically called by the user; instead, it is invoked by `generate_initial_model()`. However, if the user wishes to change the model, he or she can extend this function.
+Builds the GTAP equations in the empty JuMP model in `mc`. This function is
+normally called by `generate_initial_model()`.
 
 ### Args:
 - `mc`: a model container
@@ -619,9 +620,7 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
 
     end
 
-    set_attribute(mc.model, "max_iter", max_iter)
-    set_attribute(mc.model, "constr_viol_tol", constr_viol_tol)
-    set_attribute(mc.model, "bound_push", bound_push)
+    set_solver_options!(mc.model; max_iter, constr_viol_tol, bound_push)
 
     return nothing
 end

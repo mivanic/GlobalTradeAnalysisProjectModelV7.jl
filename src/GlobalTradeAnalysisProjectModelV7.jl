@@ -2,7 +2,7 @@ module GlobalTradeAnalysisProjectModelV7
 
 export generate_starting_values, get_sample_data, calculate_ev, calculate_expenditure, calculate_gdp, aggregate_data, aggregate_data_legacy, model_container_struct, build_model!, initialize_model!, extract_model!, solve_model!, generate_calibration_inputs, generate_initial_model, run_model!, rebuild_model!
 
-using NamedArrays, Ipopt, JuMP, JLD2
+using NamedArrays, NewtonJuMP, JuMP, JLD2
 import ComputableGeneralEquilibriumHelpers: cde
 
 function ces(y, p, α, σ, γ, c)
