@@ -1,5 +1,5 @@
 """
-        aggregate_data_legacy(; hData, hParameters, hSets, comMap, regMap, endMap)
+        aggregate_data_legacy(; hData, hParameters, hSets, comMap, regMap, endMap, digits=6)
 
 Aggregates data, parameters and sets based on the provided mapping vectors while incorporating an error in aggregation found in GTAPAgg2 or FlexAgg, where three parameters (i.e., ESUBM, ESUBD and ESUBV) are aggregated globally even though they are defined as region-specific
 
@@ -11,9 +11,13 @@ Aggregates data, parameters and sets based on the provided mapping vectors while
 - `regMap`: a mapping vector (NamedVector) which provides for each element in set `reg` the desired aggregate name
 - `endMap`: a mapping vector (NamedVector) which provides for each element in set `endw` the desired aggregate name
 
-### Retruns:
+- `digits`: decimal places used to round the aggregated data (default 6)
 
-A named tuple with elements hData, hParameters, hSets containing the aggregated data
+### Returns:
+
+A named tuple containing `hData`, `hParameters`, and `hSets`. After rounding,
+trade routes with any nonpositive valuation are zeroed at all four valuations
+and across all transport margins.
         
 ### Example:
 
@@ -21,7 +25,7 @@ A named tuple with elements hData, hParameters, hSets containing the aggregated 
 (; hData, hParameters, hSets) = aggregate_data_legacy(hData=data, hParameters=parameters, hSets=sets, comMap=comMap, regMap=regMap, endMap=endMap)
 `
 """
-function aggregate_data_legacy(; hData, hParameters, hSets, comMap, regMap, endMap)
+function aggregate_data_legacy(; hData, hParameters, hSets, comMap, regMap, endMap, digits::Integer=6)
 
         marMap = comMap[map(f -> in(f, hSets["marg"]), names(comMap)[1])]
 
@@ -103,6 +107,6 @@ function aggregate_data_legacy(; hData, hParameters, hSets, comMap, regMap, endM
         endw = unique(endMap)
 
 
-        # Return the aggregated hData
+        clean_aggregated_data!(dataAg, digits)
         return (hData=dataAg, hParameters=paramAg, hSets=Dict("reg" => reg, "comm" => comm, "marg" => marg, "acts" => acts, "endw" => endw))
 end

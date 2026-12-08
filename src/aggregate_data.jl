@@ -1,5 +1,5 @@
 """
-        aggregate_data(; hData, hParameters, hSets, comMap, regMap, endMap)
+        aggregate_data(; hData, hParameters, hSets, comMap, regMap, endMap, digits=6)
 
 Aggregates data, parameters and sets based on the provided mapping vectors.
 
@@ -11,9 +11,13 @@ Aggregates data, parameters and sets based on the provided mapping vectors.
 - `regMap`: a mapping vector (NamedVector) which provides for each element in set `reg` the desired aggregate name
 - `endMap`: a mapping vector (NamedVector) which provides for each element in set `endw` the desired aggregate name
 
-### Retruns:
+- `digits`: decimal places used to round the aggregated data (default 6)
 
-A named tuple with elements hData, hParameters, hSets containing the aggregated data
+### Returns:
+
+A named tuple containing `hData`, `hParameters`, and `hSets`. After rounding,
+trade routes with any nonpositive valuation are zeroed at all four valuations
+and across all transport margins.
         
 ### Example:
 
@@ -21,7 +25,7 @@ A named tuple with elements hData, hParameters, hSets containing the aggregated 
 (; hData, hParameters, hSets) = aggregate_data(hData=data, hParameters=parameters, hSets=sets, comMap=comMap, regMap=regMap, endMap=endMap)
 `
 """
-function aggregate_data(; hData, hParameters, hSets, comMap, regMap, endMap)
+function aggregate_data(; hData, hParameters, hSets, comMap, regMap, endMap, digits::Integer=6)
 
         marMap = comMap[map(f -> in(f, hSets["marg"]), names(comMap)[1])]
 
@@ -103,6 +107,24 @@ function aggregate_data(; hData, hParameters, hSets, comMap, regMap, endMap)
         endw = unique(endMap)
 
 
-        # Return the aggregated hData
+        clean_aggregated_data!(dataAg, digits)
         return (hData=dataAg, hParameters=paramAg, hSets=Dict("reg" => reg, "comm" => comm, "marg" => marg, "acts" => acts, "endw" => endw))
+end
+
+function clean_aggregated_data!(data, digits)
+    for series in values(data)
+        series .= round.(series; digits=digits)
+    end
+
+    trade_values = (data["vcif"], data["vxsb"], data["vmsb"], data["vfob"])
+    margins = data["vtwr"]
+    for route in CartesianIndices(first(trade_values))
+        if !all(series -> series[route] > 0, trade_values)
+            for series in trade_values
+                series[route] = 0
+            end
+            margins[:, Tuple(route)...] .= 0
+        end
+    end
+    return nothing
 end

@@ -1,6 +1,34 @@
 using GlobalTradeAnalysisProjectModelV7
 using JuMP
+using NamedArrays
 using Test
+
+@testset "Aggregated trade cleanup" begin
+    (; hData, hParameters, hSets) = get_sample_data()
+    identity_map(labels) = NamedArray(copy(labels), (labels,))
+    comMap = identity_map(hSets["comm"])
+    regMap = identity_map(hSets["reg"])
+    endMap = identity_map(hSets["endw"])
+    route = ("crops", "mena", "eu")
+    trade_keys = ("vcif", "vxsb", "vmsb", "vfob")
+    for key in trade_keys
+        hData[key][route...] = 1.23456789
+    end
+    hData["vcif"][route...] = 0.0000004
+    hData["vtwr"][:, route...] .= 0.123456789
+
+    for aggregate in (aggregate_data, aggregate_data_legacy)
+        args = (; hData, hParameters, hSets, comMap, regMap, endMap)
+        rounded = aggregate(; args...).hData
+        precise = aggregate(; args..., digits=8).hData
+        @test all(key -> iszero(rounded[key][route...]), trade_keys)
+        @test all(iszero, rounded["vtwr"][:, route...])
+        @test precise["vcif"][route...] == 0.0000004
+        @test precise["vxsb"][route...] == 1.23456789
+        @test all(==(0.12345679), precise["vtwr"][:, route...])
+    end
+    @test hData["vcif"][route...] == 0.0000004
+end
 
 @testset "GTAP benchmark and tariff simulation" begin
     (; hSets, hData, hParameters) = get_sample_data()
