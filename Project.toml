@@ -12,7 +12,7 @@ NamedArrays = "86f7a689-2022-50b4-a561-43c23ac3c673"
 
 [compat]
 ComputableGeneralEquilibriumHelpers = "0.1.0"
-NewtonJuMP = "0.2"
+NewtonJuMP = "0.1, 0.2"
 JLD2 = "0.6.7"
 JuMP = "1.23.6"
 NamedArrays = "0.10.3"
