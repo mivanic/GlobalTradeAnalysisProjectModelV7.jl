@@ -73,4 +73,27 @@ end
           mc.data["pcif"][route...] * mc.data["tm"][route[1], route[3]] * mc.data["tms"][route...]
     expenditure = calculate_expenditure(; sets=mc.sets, data0=baseline, data1=mc.data, parameters=mc.parameters)
     @test all(x -> isfinite(x) && x > 0, expenditure)
+
+    commodity, _, destination = route
+    point = Dict(v => value(v) for v in all_variables(mc.model))
+    shocked_point = copy(point)
+    uniform_tariff = mc.model[:tm][commodity, destination]
+    shocked_point[uniform_tariff] *= 1.05
+    additional_revenue = 0.0
+    for source in mc.sets["reg"]
+        import_price = mc.model[:pmds][commodity, source, destination]
+        is_valid(mc.model, import_price) || continue
+        shocked_point[import_price] *= 1.05
+        shipment = mc.model[:qxs][commodity, source, destination]
+        additional_revenue += point[shipment] * (shocked_point[import_price] - point[import_price])
+    end
+    income_equation = constraint_object(mc.model[:e_y][destination]).func
+    initial_residual = value(v -> point[v], income_equation)
+    shocked_residual = value(v -> shocked_point[v], income_equation)
+    @test additional_revenue > 0
+    @test initial_residual - shocked_residual ≈ log1p(additional_revenue / mc.data["y"][destination]) atol=1e-8
+
+    mc.data["tm"][commodity, destination] = shocked_point[uniform_tariff]
+    run_model!(mc)
+    @test is_solved_and_feasible(mc.model)
 end
