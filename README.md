@@ -2,7 +2,7 @@
 
 [![Build Status](https://github.com/mivanic/GlobalTradeAnalysisProjectModelV7.jl/actions/workflows/CI.yml/badge.svg?branch=master)](https://github.com/mivanic/GlobalTradeAnalysisProjectModelV7.jl/actions/workflows/CI.yml?query=branch%3Amaster)
 
-[![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://mivanic.github.io/GlobalTradeAnalysisProjectModelV7.jl/dev/)
+[![Stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://mivanic.github.io/GlobalTradeAnalysisProjectModelV7.jl/stable/)
 ## Purpose of the package
 
 The purpose of this package is to allow CGE modelers to run GTAP model version 7 in Julia, from start to finish, i.e. from data aggregation to results.
@@ -33,7 +33,7 @@ using GlobalTradeAnalysisProjectModelV7
 
 ## Aggregating the data
 
-- To aggregate GTAP data in module `GTAPvGlobalTradeAnalysisProjectModelV77`, you can run function `aggregate_data(; hData, hParameters, hSets, comMap, regMap, endMap)` with the following arguments:
+- To aggregate GTAP data in module `GlobalTradeAnalysisProjectModelV7`, you can run function `aggregate_data(; hData, hParameters, hSets, comMap, regMap, endMap)` with the following arguments:
     - `hData`: a Dict object with the keys appropriate for the GTAP version 7 model data (e.g., "vfob", "evos", etc.)
     - `hParameters`: a Dict object with the keys appropriate for the GTAP version 7 model parameters (e.g., "esbq", etc.)
     - `comMap`: a Named Vector which maps original commodities to the new ones 
@@ -53,7 +53,7 @@ parameters_har = HeaderArrayFile.File("./gsdfpar.har")
 # Turn the HeaderArray format into NamedArrays inside dictionaries
 data = Dict(keys(data_har) .=> NamedArray.(values(data_har)))
 sets = Dict(keys(sets_har) .=> NamedArray.(values(sets_har)))
-parameter = Dict(keys(parameters_har) .=> NamedArray.(values(parameters_har)))
+parameters = Dict(keys(parameters_har) .=> NamedArray.(values(parameters_har)))
 
 # Aggregate the data (assuming version 11 data)
 
