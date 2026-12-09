@@ -37,6 +37,8 @@ end
     mc = generate_initial_model(; hSets, hData, hParameters, direct_benchmark=true)
     @test solver_name(mc.model) == "NewtonJuMP"
     @test termination_status(mc.model) == MOI.OPTIMIZE_NOT_CALLED
+    @test is_fixed(mc.model[:pfactwld])
+    @test !any(is_fixed, mc.model[:ppa])
     point = Dict(v => (is_fixed(v) ? fix_value(v) : start_value(v)::Float64)
                  for v in all_variables(mc.model))
     @test all(isfinite, values(point))
@@ -46,6 +48,7 @@ end
     baseline = deepcopy(mc.data)
     default_closure = mc.fixed
     calibration = generate_calibration_inputs(mc, baseline)
+    @test !calibration.fixed_calibration["pfactwld"]
     mc.data = calibration.data_calibration
     mc.fixed = calibration.fixed_calibration
     run_model!(mc)
@@ -64,6 +67,7 @@ end
 
     @test is_solved_and_feasible(mc.model)
     @test mc.data["tms"][route...] ≈ 1.05 * benchmark_tariff
+    @test mc.data["pfactwld"] ≈ baseline["pfactwld"]
     @test 0 < mc.data["qxs"][route...] < benchmark_trade
     @test mc.data["pmds"][route...] ≈
           mc.data["pcif"][route...] * mc.data["tm"][route[1], route[3]] * mc.data["tms"][route...]

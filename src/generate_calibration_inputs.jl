@@ -141,6 +141,8 @@ function generate_calibration_inputs(model_container, start_data)
     fixed["σ_ρ"] = NamedArray(trues(size(data["kb"])), names(data["kb"])...)
 
     fixed["ppa"] .= false
+    # Calibration uses the first vdpp value as its anchor.
+    fixed["pfactwld"] = false
     fixed["vdpp"] = NamedArray(falses(size(data["vdpp"])), names(data["vdpp"]))
     fixed["vdpp"][1, 1] = true
 

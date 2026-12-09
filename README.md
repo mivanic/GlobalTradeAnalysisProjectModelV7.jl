@@ -89,28 +89,6 @@ endMap["capital"] = "capital"
 
 ```
 
-# Clean the data: trade below 1e-4 (100 dollars) makes little sense
-
-```
-valid_trade = hData["vxsb"].>1e-4
-for k ∈ ["vcif","vmsb","vfob","vxsb"]
-    hData[k][.!valid_trade].=0
-end
-for k ∈ ["vtwr"]
-    for m ∈ hSets["marg"]
-        for c ∈ hSets["comm"]
-            for s ∈ hSets["reg"]
-                for d ∈ hSets["reg"]
-                    if !valid_trade[c, s, d]
-                        hData[k][m,c,s,d] .= 0
-                    end
-                end
-            end
-        end
-    end
-end
-```
-
 # Alternatively, get a sample dataset
 
 ```

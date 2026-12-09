@@ -30,7 +30,6 @@ function generate_starting_values(; hSets, hData, hParameters, direct_benchmark=
     (; parameters, data) = prepare_initial_calibrated_parameters(; data, sets, parameters, hData, direct_benchmark)
 
     # Prepare a set of fixed parameters
-    (; comm, reg) = NamedTuple(Dict(Symbol(k) => sets[k] for k ∈ ["comm", "reg"]))
     fixed = Dict(
         k => begin
             if data[k] isa AbstractVector
@@ -43,11 +42,9 @@ function generate_starting_values(; hSets, hData, hParameters, direct_benchmark=
         end for (k) in ["to", "tfe", "tx", "txs", "tm", "tms", "tfd", "tfm", "tpd", "tpm", "tgd", "tgm", "tid", "tim", "tinc", "qesf", "qe", "α_qintva", "γ_qintva", "α_qfa", "γ_qfa", "α_qfe", "γ_qfe", "α_qfdqfm", "γ_qfdqfm", "α_qca", "γ_qca", "α_pca", "γ_pca", "σyp", "σyg", "β_qpa", "α_qpdqpm", "γ_qpdqpm", "α_qga", "γ_qga", "α_qgdqgm", "γ_qgdqgm", "α_qia", "γ_qia", "α_qidqim", "γ_qidqim", "α_qxs", "γ_qxs", "α_qtmfsd", "α_qst", "γ_qst", "α_qes2", "γ_qes2", "α_qinv", "δ", "ρ", "pop", "ppa"]
     )
 
-    fixed = merge(Dict("pfactwld" => false), fixed)
-
-    fixed["ppa"][:, :] .= false
-    ## The price of the first commodity in the first region is fixed
-    fixed["ppa"][comm[1], reg[1]] = true
+    # The world factor price is the simulation numeraire.
+    fixed = merge(Dict("pfactwld" => true), fixed)
+    fixed["ppa"] .= false
 
     q_min = 1e-8
     q_max = 1e+12
