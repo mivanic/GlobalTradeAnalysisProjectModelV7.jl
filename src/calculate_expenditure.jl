@@ -29,6 +29,10 @@ function calculate_expenditure(; sets, data0, data1, parameters, model=JuMP.Mode
 
     # Read hard parameters
     (; subpar, incpar) = NamedTuple(Dict(Symbol(k) => parameters[k] for k ∈ keys(parameters)))
+    esubg = get(parameters, "esubg", NamedArray(ones(length(reg)), (reg,)))
+    γ_qga = get(data1, "γ_qga", NamedArray(ones(length(reg)), (reg,)))
+    α_qga = data1["α_qga"]
+    active_gov = isfinite.(α_qga) .& (α_qga .> 0)
 
     # Set up the general constraints
     p_min = 1e-8
@@ -73,7 +77,6 @@ function calculate_expenditure(; sets, data0, data1, parameters, model=JuMP.Mode
             1e-8 <= σyp[reg] <= 1
             1e-8 <= σyg[reg] <= 1
             1e-8 <= β_qpa[comm, reg]
-            1e-8 <= α_qga[comm, reg] <= 1
 
 
             1e-2 <= p[reg] <=1e2
@@ -105,8 +108,10 @@ function calculate_expenditure(; sets, data0, data1, parameters, model=JuMP.Mode
             e_yg, log.(yg) .== log.(y .* Vector(σyg) .* uelas)
 
             # Government expenditure
-            e_qga[r=reg], log.(pga[:, r] .* qga[:, r]) .== log.(yg[r] .* Vector(α_qga[:, r])) ##This one
-            e_pgov[r=reg], log.(pgov[r] * sum(qga[:, r])) == log.(sum(qga[:, r] .* pga[:, r]))
+            e_qga[r=reg], log.(Vector(qga[:, r])[active_gov[:, r]]) .==
+                log.(ces(yg[r] / pgov[r], Vector(pga[:, r])[active_gov[:, r]],
+                         Vector(α_qga[:, r])[active_gov[:, r]], esubg[r], γ_qga[r], pgov[r]))
+            e_pgov[r=reg], log(yg[r]) == log(sum(Vector(qga[:, r] .* pga[:, r])[active_gov[:, r]]))
 
             # Saving
             e_qsave, log.(y) .== log.(yp .+ yg .+ psave .* qsave .* uelas)
@@ -127,11 +132,14 @@ function calculate_expenditure(; sets, data0, data1, parameters, model=JuMP.Mode
         end
     end
 
-    for vv ∈ ["ppa","pga","psave"]
+    fix.(Array(pga), ifelse.(Array(active_gov), Array(data0["pga"]), 1.0); force=true)
+    fix.(Array(qga)[.!Array(active_gov)], 0.0; force=true)
+
+    for vv ∈ ["ppa","psave"]
         fix.(Array(model[Symbol(vv)]), data0[vv]; force = true)
     end
 
-    for vv ∈ ["u","σyp","σyg","β_qpa","α_qga","pop"]
+    for vv ∈ ["u","σyp","σyg","β_qpa","pop"]
         fix.(Array(model[Symbol(vv)]), data1[vv]; force = true)
     end
     set_solver_options!(model; max_iter, constr_viol_tol, bound_push)

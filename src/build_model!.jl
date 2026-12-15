@@ -486,8 +486,10 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
             e_yg, tfun.(yg) .== tfun.(y .* σyg .* uelas)
 
             # Government expenditure
-            e_qga[c=comm, r=reg; δ_qga[c, r]], tfun(pga[c, r] * qga[c, r]) == tfun(yg[r] * α_qga[c, r]) ##This one
-            e_pgov[r=reg], tfun(pgov[r] * sum(Vector(qga[:, r])[δ_qga[:, r]])) == tfun(sum(Vector(qga[:, r] .* pga[:, r])[δ_qga[:, r]]))
+            e_qga[r=reg], tfun.(Vector(qga[:, r])[δ_qga[:, r]]) .==
+                tfun.(ces(yg[r] / pgov[r], Vector(pga[:, r])[δ_qga[:, r]],
+                          Vector(α_qga[:, r])[δ_qga[:, r]], esubg[r], γ_qga[r], pgov[r]))
+            e_pgov[r=reg], tfun(yg[r]) == tfun(sum(Vector(qga[:, r] .* pga[:, r])[δ_qga[:, r]]))
             e_qgdqgm[c=comm, r=reg; δ_qga[c, r]], tfun.([qgd[c, r], qgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]]) .== tfun.(ces(qga[c, r], [pgd[c, r], pgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]], Vector(α_qgdqgm[:, c, r])[[δ_vdgp[c,r],δ_vmgp[c,r]]], esubd[c, r], γ_qgdqgm[c, r],pga[c, r]))
             e_pga[c=comm, r=reg; δ_qga[c, r]], tfun.(qga[c, r] .* pga[c, r]) .== tfun.(sum([pgd[c, r] .* qgd[c, r] , pgm[c, r] .* qgm[c, r]][[δ_vdgp[c,r],δ_vmgp[c,r]]]))
 

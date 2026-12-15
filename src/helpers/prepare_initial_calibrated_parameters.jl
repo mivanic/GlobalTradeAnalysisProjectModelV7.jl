@@ -164,10 +164,6 @@ function prepare_initial_calibrated_parameters(; data, sets, parameters, hData, 
     output = yg ./ pgov
 
     (α_qga, γ_qga) = ces_parameters(sigma, sigma_expanded, prices, quantities, output)
-    if direct_benchmark
-        # The model's government demand equation uses expenditure shares.
-        α_qga .= (qga .* pga) ./ reshape(Array(yg), 1, :)
-    end
 
     # Government consumption sourcing
     prices = permutedims(cat(pgd, pgm, dims=3), [3, 1, 2])

@@ -33,6 +33,7 @@ end
 @testset "GTAP benchmark and tariff simulation" begin
     (; hSets, hData, hParameters) = get_sample_data()
     @test isfinite(sum(hParameters["eflg"][:, "sluggish"]))
+    hParameters["esbg"]["eu"] = 0.5
 
     mc = generate_initial_model(; hSets, hData, hParameters, direct_benchmark=true)
     @test solver_name(mc.model) == "NewtonJuMP"
@@ -73,6 +74,13 @@ end
           mc.data["pcif"][route...] * mc.data["tm"][route[1], route[3]] * mc.data["tms"][route...]
     expenditure = calculate_expenditure(; sets=mc.sets, data0=baseline, data1=mc.data, parameters=mc.parameters)
     @test all(x -> isfinite(x) && x > 0, expenditure)
+    active_gov = isfinite.(mc.data["qga"][:, "eu"])
+    gov_prices = mc.data["pga"][active_gov, "eu"]
+    gov_quantities = mc.data["qga"][active_gov, "eu"]
+    gov_weights = mc.data["α_qga"][active_gov, "eu"]
+    expected_spending = sqrt.(gov_weights .* gov_prices)
+    @test gov_prices .* gov_quantities ./ mc.data["yg"]["eu"] ≈
+          expected_spending ./ sum(expected_spending)
 
     commodity, _, destination = route
     point = Dict(v => value(v) for v in all_variables(mc.model))

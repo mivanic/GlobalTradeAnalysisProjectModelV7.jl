@@ -146,7 +146,7 @@ function generate_calibration_inputs(model_container, start_data)
     fixed["vdpp"] = NamedArray(falses(size(data["vdpp"])), names(data["vdpp"]))
     fixed["vdpp"][1, 1] = true
 
-    seed_calibration_flows!(calibrate_start, data, start_data)
+    seed_calibration_flows!(calibrate_start, data, start_data, model_container.parameters["esubg"])
     seed_calibration_demand!(calibrate_start, data, model_container.parameters)
     seed_calibration_capital!(calibrate_start, model_container)
 
@@ -295,7 +295,7 @@ function calibration_flows(data, benchmark, target)
     return flows
 end
 
-function seed_calibration_flows!(data, benchmark, target)
+function seed_calibration_flows!(data, benchmark, target, esubg)
     flows = calibration_flows(data, benchmark, target)
     for (key, (observed, _, active, quantity, price)) in flows
         for i in findall(active)
@@ -326,9 +326,21 @@ function seed_calibration_flows!(data, benchmark, target)
             data["yp"] .= totals
         elseif price == "pga"
             data["yg"] .= totals
-            active = isfinite.(Array(benchmark["α_qga"])) .& (Array(benchmark["α_qga"]) .!= 0)
-            shares = expenditure ./ sum(expenditure; dims=1)
-            data["α_qga"][active] .= shares[active]
+            for r in axes(expenditure, 2)
+                active = isfinite.(benchmark["α_qga"][:, r]) .& (benchmark["α_qga"][:, r] .!= 0)
+                prices = data["pga"][active, r]
+                quantities = data["qga"][active, r]
+                elasticity = esubg[r]
+                scale = data["γ_qga"][r]
+                weights = elasticity == 0 ? quantities : prices .* quantities .^ (1 / elasticity)
+                shares = weights ./ sum(weights)
+                data["α_qga"][active, r] = shares
+                data["pgov"][r] = if elasticity == 1
+                    1 / (scale * prod((shares ./ prices) .^ shares))
+                else
+                    sum(shares .^ elasticity .* prices .^ (1 - elasticity))^(1 / (1 - elasticity)) / scale
+                end
+            end
         elseif price == "pia"
             quantities = ifelse.(expenditure .> 0, Array(data["qia"]), 0.0)
             data["pinv"] .= totals ./ vec(sum(quantities; dims=1))
