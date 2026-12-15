@@ -2,7 +2,7 @@ module GlobalTradeAnalysisProjectModelV7
 
 export generate_starting_values, get_sample_data, calculate_ev, calculate_expenditure, calculate_gdp, aggregate_data, aggregate_data_legacy, model_container_struct, build_model!, initialize_model!, extract_model!, solve_model!, generate_calibration_inputs, generate_initial_model, run_model!, rebuild_model!
 
-using NamedArrays, NewtonJuMP, JuMP, JLD2
+using NamedArrays, NewtonJuMP, JuMP, JLD2, PrecompileTools
 import ComputableGeneralEquilibriumHelpers: cde
 
 function ces(y, p, α, σ, γ, c)
@@ -93,4 +93,25 @@ include("./solve_model!.jl")
 include("run_model!.jl")
 include("generate_initial_model.jl")
 include("generate_calibration_inputs.jl")
+
+# Compile the documented workflow (build, calibrate, rebuild, simulate) into the package image
+@setup_workload begin
+   (; hData, hParameters, hSets) = get_sample_data()
+   @compile_workload begin
+      redirect_stdout(devnull) do
+         identity_map(labels) = NamedArray(copy(labels), (labels,))
+         aggregate_data(; hData, hParameters, hSets, comMap=identity_map(hSets["comm"]),
+                        regMap=identity_map(hSets["reg"]), endMap=identity_map(hSets["endw"]))
+         mc = generate_initial_model(; hSets, hData, hParameters, direct_benchmark=true)
+         default_closure = mc.fixed
+         calibration = generate_calibration_inputs(mc, deepcopy(mc.data))
+         mc.data = calibration.data_calibration
+         mc.fixed = calibration.fixed_calibration
+         run_model!(mc)
+         rebuild_model!(mc)
+         mc.fixed = default_closure
+         run_model!(mc)
+      end
+   end
+end
 end
