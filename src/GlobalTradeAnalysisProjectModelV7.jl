@@ -49,14 +49,21 @@ end
 A container of all data for a model
 """
 mutable struct model_container_struct
-    model
-    data
-    parameters
-    sets
-    fixed
-    lower
-    upper
+    model::JuMP.Model
+    data::Dict{String,Any}
+    parameters::Dict{String,Any}
+    sets::Dict{String,Vector{String}}
+    fixed::Dict{String,Any}
+    lower::Dict{String,Float64}
+    upper::Dict{String,Float64}
 end
+
+# Numeric inputs become Float64 (HAR files hold Float32), so every data source
+# runs the same precompiled code and sums keep full precision; labels pass through.
+as_float64(x::AbstractArray{<:Real}) = Float64.(x)
+as_float64(x::Real) = Float64(x)
+as_float64(x) = x
+as_float64(d::AbstractDict{<:AbstractString}) = Dict{String,Any}(k => as_float64(v) for (k, v) in d)
 
 include("./helpers/aggComb.jl")
 include("./helpers/agg.jl")

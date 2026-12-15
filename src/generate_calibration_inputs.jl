@@ -14,7 +14,7 @@ A named tuple with `fixed_calibration` for the closure and `data_calibration`
 for fixed targets and solver starts.
 
 """
-function generate_calibration_inputs(model_container, start_data)
+function generate_calibration_inputs(model_container::model_container_struct, start_data::AbstractDict{<:AbstractString})
 
     # We do not want to mess with user's fixed dictionary
     fixed = deepcopy(model_container.fixed)

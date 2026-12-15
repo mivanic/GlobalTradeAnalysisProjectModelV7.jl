@@ -1,7 +1,7 @@
 """
     solve_model!(model_container; max_iter, constr_viol_tol, bound_push)
 """
-function solve_model!(model_container; max_iter, constr_viol_tol, bound_push)
+function solve_model!(model_container::model_container_struct; max_iter, constr_viol_tol, bound_push)
 
     set_solver_options!(model_container.model; max_iter, constr_viol_tol, bound_push)
 

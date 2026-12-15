@@ -1,7 +1,7 @@
 """
     initialize_model!(model_container)
 """
-function initialize_model!(model_container)
+function initialize_model!(model_container::model_container_struct)
 
     free_variables = filter(f -> !is_fixed(f), all_variables(model_container.model))
     set_start_value.(free_variables, 1.01)

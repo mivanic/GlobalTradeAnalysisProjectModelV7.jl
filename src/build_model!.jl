@@ -24,7 +24,7 @@ Nothing but it modifies the `mc` object, adding on the existing `model` element
 build_model!(mc)
 `
 """
-function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, calibration=true, tfun = log)
+function build_model!(mc::model_container_struct; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, calibration=true, tfun = log)
     # Structural parameters (some CES/CET options are not happening)
     δ_evfp = .!isnan.(mc.data["α_qfe"]) .&& mc.data["α_qfe"] .!= 0
     δ_maks = .!isnan.(mc.data["α_qca"]) .&& mc.data["α_qca"] .!= 0

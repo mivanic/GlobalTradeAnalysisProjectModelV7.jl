@@ -17,7 +17,7 @@ variable values to the data (model_container.data)
 - `report_start`: print the maximum initial violation per equation family and the worst variable bound violation
 
 """
-function run_model!( model_container; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, report_start=false)
+function run_model!(model_container::model_container_struct; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, report_start=false)
 
     # initialize the model
     initialize_model!(model_container)

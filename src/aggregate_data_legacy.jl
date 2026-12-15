@@ -25,7 +25,12 @@ and across all transport margins.
 (; hData, hParameters, hSets) = aggregate_data_legacy(hData=data, hParameters=parameters, hSets=sets, comMap=comMap, regMap=regMap, endMap=endMap)
 `
 """
-function aggregate_data_legacy(; hData, hParameters, hSets, comMap, regMap, endMap, digits::Integer=6)
+function aggregate_data_legacy(; hData::AbstractDict{<:AbstractString}, hParameters::AbstractDict{<:AbstractString},
+        hSets::AbstractDict{<:AbstractString}, comMap::NamedVector{<:AbstractString},
+        regMap::NamedVector{<:AbstractString}, endMap::NamedVector{<:AbstractString}, digits::Integer=6)
+
+        hData = as_float64(hData)
+        hParameters = as_float64(hParameters)
 
         marMap = comMap[map(f -> in(f, hSets["marg"]), names(comMap)[1])]
 

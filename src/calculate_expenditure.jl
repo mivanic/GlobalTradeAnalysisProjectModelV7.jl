@@ -21,7 +21,7 @@ Calculate the expenditure at post simulation utility (in data1) at original pric
 
 A vector of expenditures.
 """
-function calculate_expenditure(; sets, data0, data1, parameters, model=JuMP.Model(NewtonJuMP.Optimizer),
+function calculate_expenditure(; sets::AbstractDict{<:AbstractString}, data0::AbstractDict{<:AbstractString}, data1::AbstractDict{<:AbstractString}, parameters::AbstractDict{<:AbstractString}, model=JuMP.Model(NewtonJuMP.Optimizer),
                                max_iter=50, constr_viol_tol=1e-5, bound_push=1e-15)
 
     # Read  sets

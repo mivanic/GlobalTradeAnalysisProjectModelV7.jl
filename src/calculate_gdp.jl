@@ -10,7 +10,7 @@ Args:
 - `data1`: a dictionary of data from simulated solution
 
 """
-function calculate_gdp(; sets, data0, data1)
+function calculate_gdp(; sets::AbstractDict{<:AbstractString}, data0::AbstractDict{<:AbstractString}, data1::AbstractDict{<:AbstractString})
 
     return NamedArray(
         (

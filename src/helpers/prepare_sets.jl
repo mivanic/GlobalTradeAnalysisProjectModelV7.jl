@@ -1,6 +1,6 @@
 function prepare_sets(; hSets, hParameters)
     # generate all sets
-    (; marg, comm, reg, endw, acts) = NamedTuple(Dict(Symbol(k) => hSets[k] for k ∈ keys(hSets)))
+    marg, comm, reg, endw, acts = (Vector{String}(hSets[k]) for k ∈ ("marg", "comm", "reg", "endw", "acts"))
 
     endwc = ["capital"]
     endws = names(hParameters["eflg"][hParameters["eflg"][:, "sluggish"].==1, :])[1]

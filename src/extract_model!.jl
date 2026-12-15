@@ -1,7 +1,7 @@
 """
     extract_model!(model_container)
 """
-function extract_model!(model_container)
+function extract_model!(model_container::model_container_struct)
     results = merge(Dict(
             String(k) => begin
                 arrayOut = NamedArray(zeros(map(length, v.axes)), v.axes)

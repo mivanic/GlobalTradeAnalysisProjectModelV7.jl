@@ -29,8 +29,9 @@ generate_initial_model(; hSets, hData, hParameters)
 ``
 
 """
-function generate_initial_model(; hSets, hData, hParameters, model=JuMP.Model(NewtonJuMP.Optimizer),
-                                direct_benchmark=false, report_start=false)
+function generate_initial_model(; hSets::AbstractDict{<:AbstractString}, hData::AbstractDict{<:AbstractString},
+                                hParameters::AbstractDict{<:AbstractString}, model::JuMP.Model=JuMP.Model(NewtonJuMP.Optimizer),
+                                direct_benchmark::Bool=false, report_start::Bool=false)
     (; sets, parameters, data, fixed, lower, upper) =
         generate_starting_values(; hSets, hData, hParameters, direct_benchmark)
     mc = model_container_struct(model, data, parameters, sets, fixed, lower, upper)

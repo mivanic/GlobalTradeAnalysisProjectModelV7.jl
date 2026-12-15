@@ -14,7 +14,11 @@ Produces starting values for all required variables in the model. This is typica
 A named tuple with six elements: sets `sets`, parameters `parameters`, data `data`, closure `fixed`, lower bounds `lower`, and upper bounds `upper`
 
 """
-function generate_starting_values(; hSets, hData, hParameters, direct_benchmark=false)
+function generate_starting_values(; hSets::AbstractDict{<:AbstractString}, hData::AbstractDict{<:AbstractString},
+                                  hParameters::AbstractDict{<:AbstractString}, direct_benchmark::Bool=false)
+
+    hData = as_float64(hData)
+    hParameters = as_float64(hParameters)
 
     (sets) = prepare_sets(hSets=hSets, hParameters=hParameters)
 
