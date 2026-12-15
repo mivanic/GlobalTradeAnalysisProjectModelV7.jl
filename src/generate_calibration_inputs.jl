@@ -442,10 +442,13 @@ function seed_calibration_capital!(data, mc)
         services = Array(data["qes"][capital, :, r])[mask]
         prices = Array(data["pes"][capital, :, r])[mask]
         total = sum(services)
-        net_services = total - data["δ"][r] * kb
-        if total > 0 && net_services > 0
+        if total > 0
             data["rental"][r] = sum(prices .* services) / total
-            data["rorc"][r] = total * data["rental"][r] / (net_services * data["pinv"][r])
+            capital_value = data["pinv"][r] * kb
+            net_income = total * data["rental"][r] - data["δ"][r] * capital_value
+            if capital_value > 0 && net_income > 0
+                data["rorc"][r] = net_income / capital_value
+            end
         end
     end
     base_return = data["rorc"] ./ (data["ke"] ./ data["kb"]) .^ mc.parameters["rorflex"]
