@@ -556,7 +556,7 @@ function build_model!(mc; max_iter=50, constr_viol_tol=1e-8, bound_push=1e-15, c
             e_ke, tfun.(ke) .== tfun.(qinv .+ (1 .- δ) .* kb)
 
             e_rore[r=reg], tfun(α_qinv[r] * rore[r]) == tfun(rorc[r] / (ke[r] / kb[r])^rorflex[r])
-            e_rorc[r=reg], tfun(rorc[r] * (sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]]) - δ[r] .* kb[r])) == tfun(sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]]) * (rental[r] / pinv[r]))
+            e_rorc[r=reg], tfun(rorc[r] * pinv[r] * kb[r]) == tfun(sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]]) * rental[r] - δ[r] * pinv[r] * kb[r])
             e_rental[r=reg], tfun(sum(Array(qes[endwc, :, r] )[δ_evfp[endwc, :, r]])*rental[r]) == tfun(sum(Array(qes[endwc, :, r] .* pes[endwc, :, r])[δ_evfp[endwc, :, r]]))
         end
     )
