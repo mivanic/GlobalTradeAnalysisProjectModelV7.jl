@@ -501,8 +501,7 @@ function build_model!(mc::model_container_struct; max_iter=50, constr_viol_tol=1
             e_pinv[r=reg], tfun.(pinv[r] * sum(Vector(qia[:, r])[δ_qia[:, r]])) == tfun.(sum(Vector(pia[:, r] .* qia[:, r])[δ_qia[:, r]]))
             e_qidqim[c=comm, r=reg; δ_qia[c, r]], tfun.([qid[c, r], qim[c, r]][[δ_vdip[c,r], δ_vmip[c,r]]]) .== tfun.(ces(qia[c, r], [pid[c, r], pim[c, r]][[δ_vdip[c,r], δ_vmip[c,r]]], Vector(α_qidqim[:, c, r])[[δ_vdip[c,r], δ_vmip[c,r]]], esubd[c, r], γ_qidqim[c, r],pia[c, r]))
             e_pia[c=comm, r=reg; δ_qia[c, r]], tfun(pia[c, r] .* qia[c, r]) == tfun(sum([pid[c, r] * qid[c, r], pim[c, r] * qim[c, r]][[δ_vdip[c,r], δ_vmip[c,r]]]))
-            #e_psave[r=reg], tfun(psave[r]) == tfun(pinv[r] + sum(((qinv .- δ .* kb) .- qsave) .* pinv ./ sum(qinv .- δ .* kb)))
-            e_psave[r=reg], tfun(psave[r]) == tfun(pinv[r]) + sum(((qinv .- δ .* kb) .- qsave) .* tfun.(pinv) ./ sum(qinv .- δ .* kb))
+            e_psave[r=reg], tfun(psave[r]) == tfun(pinv[r]) + sum((pinv .* (qinv .- δ .* kb) .- psave .* qsave) .* tfun.(pinv)) / sum(pinv .* (qinv .- δ .* kb))
 
             # Trade - exports
             e_qms[c=comm, r=reg], tfun.(qms[c, r]) == tfun.(sum(Vector(qfm[c, :, r])[δ_vmfp[c, :, r]]) + qpm[c, r] + (δ_vmgp[c, r] ? qgm[c, r] : 0) + (δ_vmip[c, r] ? qim[c, r] : 0))
